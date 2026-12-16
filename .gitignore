@@ -1,0 +1,13 @@
+/build*/
+/Gestalt.html
+/BuildTools/__pycache__/
+/Tests/__pycache__/
+__pycache__/
+*.pyc
+*.wav
+*.webm
+.DS_Store
+.vs/
+.vscode/
+*.zip
+*.user
