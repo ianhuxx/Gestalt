@@ -14,7 +14,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-2022, macos-15]
+        os: [windows-2022, macos-15-intel]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     steps:
@@ -50,24 +50,14 @@ jobs:
           path: dist/
           if-no-files-found: error
       - if: runner.os == 'macOS'
-        name: Build AU, VST3 and standalone, run checks, validate AU
+        id: mac_build
+        name: Build and package AU, VST3 and standalone
         run: |
           bash Build-Mac.command
           root="$PWD/build-mac/Gestalt_artefacts/Release"
-          dest="$HOME/Library/Audio/Plug-Ins/Components"
-          mkdir -p "$dest"
-          ditto "$root/AU/Gestalt.component" "$dest/Gestalt.component"
-          plutil -p "$dest/Gestalt.component/Contents/Info.plist"
-          # Only refresh the disposable runner's cached AU list, never the user's Mac.
-          killall AudioComponentRegistrar 2>/dev/null || true
-          for retry in {1..10}; do
-            sleep 2
-            auval -a > "$RUNNER_TEMP/components.txt"
-            if grep -E 'aufx[[:space:]]+Gstf[[:space:]]+Gest' "$RUNNER_TEMP/components.txt"; then
-              break
-            fi
+          for f in "$root"/AU/*.component "$root"/Standalone/*.app "$root"/VST3/*.vst3; do
+            lipo -info "$f/Contents/MacOS/Gestalt"
           done
-          auval -v aufx Gstf Gest
           ditto -c -k --keepParent "$root/Standalone/Gestalt.app" Gestalt-App.zip
           ditto -c -k --keepParent "$root/AU/Gestalt.component" Gestalt-AU.zip
           ditto -c -k --keepParent "$root/VST3/Gestalt.vst3" Gestalt-VST3.zip
@@ -83,3 +73,27 @@ jobs:
             DESIGN.md
             TESTS.md
           if-no-files-found: error
+
+      - if: runner.os == 'macOS'
+        name: Render audio directly through the AU bundle
+        run: |
+          xcrun clang++ -std=c++17 Tests/au_host.cpp -framework AudioToolbox -framework AudioUnit -framework CoreFoundation -o "$RUNNER_TEMP/au_host"
+          "$RUNNER_TEMP/au_host" "$PWD/build-mac/Gestalt_artefacts/Release/AU/Gestalt.component/Contents/MacOS/Gestalt"
+      - if: "!cancelled() && runner.os == 'macOS' && steps.mac_build.outcome == 'success'"
+        name: Validate AU registration and Apple host compatibility
+        run: |
+          # Only the temporary GitHub-hosted machine needs a fresh system registration.
+          test "$RUNNER_ENVIRONMENT" = github-hosted
+          dest=/Library/Audio/Plug-Ins/Components/Gestalt.component
+          sudo ditto "$PWD/build-mac/Gestalt_artefacts/Release/AU/Gestalt.component" "$dest"
+          codesign --verify --strict "$dest"
+          plutil -p "$dest/Contents/Info.plist"
+          sudo killall -9 AudioComponentRegistrar 2>/dev/null || true
+          for retry in {1..10}; do
+            sleep 2
+            auval -a > "$RUNNER_TEMP/components.txt" || true
+            if grep -E 'aufx[[:space:]]+Gstf[[:space:]]+Gest' "$RUNNER_TEMP/components.txt"; then
+              break
+            fi
+          done
+          auval -v aufx Gstf Gest

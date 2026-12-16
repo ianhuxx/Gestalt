@@ -4,7 +4,7 @@
 
 See the [installation table](README.md#get-a-build) for each host format. Keep the Windows VST3 directory intact. The outer Mac artifact contains three separate zip files to preserve the bundles and executable permissions. Extract the one(s) you need using Archive Utility. Use one format per track. Installing a plug-in does not install the standalone app.
 
-GitHub Actions archives expire. Download the build you want to keep or check out its commit and rebuild. The repository tracks the source, tests and packaging workflow. Generated HTML and native bundles stay outside Git.
+GitHub Actions archives expire. Download the build you want to keep or check out its commit and rebuild. The Mac archive is staged before the two separate AU checks. Check the job results before relying on the AU in a session. The repository tracks the source, tests and packaging workflow. Generated HTML and native bundles stay outside Git.
 
 ## Native build
 

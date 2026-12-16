@@ -23,7 +23,7 @@ Run the platform build described in [BUILD.md](BUILD.md). The build runs the fol
 - **Engine** exercises exact bypass, a reverb tail, random extreme controls, mono and stereo at 44.1, 48, 96 and 192 kHz. The final benchmark times approximately ten seconds of stereo DSP in blocks of 128. Multiply elapsed seconds by ten to estimate percent of one core. These numbers exclude the host, controller, driver, graphics and camera inference.
 - **Bridge** opens the loopback endpoint and checks the controller handshake.
 - **VST3Host** scans the built VST3 from a separate JUCE host, creates an instance, checks its parameter count, round-trips state and processes stereo impulses at 48 kHz in 64, 128 and 512 sample blocks. It fails on silent, unbounded or non-finite output.
-- The Mac build verifies both architectures and ad hoc signatures. The Mac CI job installs the AU on a temporary machine, waits for registration and runs Apple’s `auval -v aufx Gstf Gest`.
+- The Mac build verifies both architectures and ad hoc signatures. The Mac CI job packages all three bundles, runs a direct AU factory test for 100 stereo blocks, then installs the AU on a temporary machine, waits for registration and runs Apple’s `auval -v aufx Gstf Gest`.
 
 For a C++ engine-only check without JUCE downloads use
 
