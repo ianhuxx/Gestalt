@@ -33,10 +33,13 @@ int main(){
             dsp.render(l.data(),k%2?r.data():nullptr,257,p);
             for(auto a:{l,r})for(auto x:a)require(std::isfinite(x)&&std::abs(x)<4);
         }
-        dsp.prepare(hz);p=initial;
+        p=initial;
+        p[12]=.22f;p[15]=.27f;p[18]=.4f;p[3]=.75f;
+        dsp.prepare(hz,p);
         volatile float sum=0;
         const auto started=std::chrono::steady_clock::now();
         for(int k=0;k<10*hz;k+=128){
+            p[21]=(k%hz>hz/2)?.9f:0.f;
             l.fill(.02f);r.fill(-.01f);
             dsp.render(l.data(),r.data(),128,p);sum+=l[k%128];
         }

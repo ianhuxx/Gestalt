@@ -4,10 +4,13 @@
 const previews = [];
 let previewTime = -1, paintKey = '';
 function storePreview(now) {
-    if (video.readyState < 2 || previewTime === video.currentTime)
+    if (video.readyState < 2 || !video.videoWidth) return;
+    const frameId=video.getVideoPlaybackQuality?.().totalVideoFrames || video.currentTime;
+    if (previewTime === frameId)
         return;
-    previewTime = video.currentTime;
-    const scale = Math.min(1, 1280 / Math.max(video.videoWidth, video.videoHeight));
+    previewTime = frameId;
+    const maxSide=recordCanvas || document.fullscreenElement ? 1280 : Math.min(1280,Math.max(640,field.clientWidth));
+    const scale = Math.min(1, maxSide / Math.max(video.videoWidth, video.videoHeight));
     const canvas = previews.length >= 6 ? previews.shift().canvas : document.createElement('canvas');
     const w = Math.round(video.videoWidth * scale), h = Math.round(video.videoHeight * scale);
     if (canvas.width !== w || canvas.height !== h) {
@@ -50,10 +53,11 @@ function displayTick(now) {
     requestAnimationFrame(displayTick);
     if (document.hidden || rendering || ($("sound").hidden===false&&!recorder))
         return;
-    const period = recorder ? (speedMode === 0 ? 62 : 30) : held ? 160 : speedMode === 0 ? 62 : speedMode === 2 ? 14 : 30;
-    if (now - lastVisual < period)
-        return;
-    lastVisual = now;
+    const reviewing=transport==='read' && !!reviewURL;
+    const period=held?160:speedMode===0?1000/15:reviewing||(!recorder&&speedMode===2)?1000/60:1000/30;
+    if(now-lastVisual<period-1.5)return;
+    // Keep fractional frame time on 59.94, 90, 120 and 144 Hz monitors.
+    lastVisual=now-lastVisual>2*period?now:lastVisual+period;
     paintDisplay(now);
 }
 const Film = (() => {
@@ -172,7 +176,9 @@ const Film = (() => {
                 if (frames.length !== total)
                     throw Error('The encoder dropped frames. Try the lower resolution.');
                 progress(total, total);
-                return Webm.mux(width, height, fps, frames);
+                for(let i=0;i<total;++i)if(frames[i].timestamp!==stamp(i))
+                    throw Error('Unexpected encoder timestamp at frame '+i);
+                return {blob:Webm.mux(width,height,fps,frames),width,height,fps,frames};
             }
             finally {
                 if (encoder.state !== 'closed')
@@ -234,9 +240,9 @@ $('exportFilm').onclick = () => {
             });
             if (cancelled)
                 return;
-            download(clip, 'video/webm', 'webm');
-            $('modal').close();
-            notice('Video rendered · Resume when ready');
+            download(clip.blob, 'video/webm', 'webm');
+            proof(clip);
+            notice('Exported · Control on hold');
         }
         catch (err) {
             status.textContent = err.message;

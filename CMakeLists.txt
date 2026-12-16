@@ -58,3 +58,13 @@ target_include_directories(BridgeTest PRIVATE Source)
 target_compile_definitions(BridgeTest PRIVATE JUCE_USE_CURL=0)
 target_link_libraries(BridgeTest PRIVATE GestaltWeb juce::juce_core)
 add_test(NAME Bridge COMMAND BridgeTest)
+
+option(TEST_VST3_HOST "Load and exercise the built VST3" ON)
+if(TEST_VST3_HOST)
+    juce_add_console_app(VstHostTest PRODUCT_NAME "Gestalt VST3 Test Host")
+    target_sources(VstHostTest PRIVATE Tests/host.cpp)
+    target_compile_definitions(VstHostTest PRIVATE JUCE_USE_CURL=0 JUCE_PLUGINHOST_VST3=1)
+    target_link_libraries(VstHostTest PRIVATE juce::juce_audio_processors_headless)
+    add_test(NAME VST3Host COMMAND VstHostTest
+        "${CMAKE_CURRENT_BINARY_DIR}/Gestalt_artefacts/$<CONFIG>/VST3/Gestalt.vst3")
+endif()

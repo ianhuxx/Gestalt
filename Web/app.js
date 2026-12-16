@@ -64,7 +64,7 @@ function range(id, unit) { const el = $(id); el.style.setProperty('--p', percent
 $('smooth').value = ms;
 range('smooth', ' ms');
 $('smooth').oninput = e => { ms = +e.target.value; range('smooth', ' ms'); save(); };
-$('reads').innerHTML = ['L · OPEN', 'L · TWIST', 'R · TWIST', 'R · OPEN'].map((name, i) => '<div class="read"><label>' + name + '</label><b id="v' + i + '">—</b><div class="meter"><div id="bar' + i + '"></div></div></div>').join('');
+$('reads').innerHTML = ['L · OPEN', 'L · TWIST', 'SPAN', 'R · TWIST', 'R · OPEN'].map((name, i) => '<div class="read"><label>' + name + '</label><b id="v' + i + '">—</b><div class="meter"><div id="bar' + i + '"></div></div></div>').join('');
 const display=Motion.format;
 const manualUntil=Array(32).fill(0);
 let loaded = null;

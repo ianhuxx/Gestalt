@@ -47,7 +47,7 @@ function configure(index,forced){
     const modes=['continuous','switch','toggle'];
     inspect('Assign',`
       <div class="editform">
-        <div class="pair"><label>Lane<select id="laneId">${opts(rows.map((_,i)=>num(i+1)),index)}</select></label><label>Gesture${choice('source',sources,r.s)}</label></div>
+        <div class="pair"><label>Lane<select id="laneId">${opts(rows.map((_,i)=>num(i+1)),index)}</select></label><label>Gesture${choice('source',sources,forced!=null&&r.s===17?2:r.s)}</label></div>
         <div class="pair"><label>Destination${choice('groupFX',[...Motion.modules,'External MIDI'],destination===24?8:Motion.moduleFor(destination))}</label><label id="paraBlock">Parameter<select id="targetFX"></select></label><label id="nameBlock">Track / control<input id="extName" type="text" maxlength="32" placeholder="Vocal · Send A"></label></div>
         <div class="pair"><label>Behavior${choice('response',['Continuous','Press / release','Toggle'],modes.indexOf(r.mode))}</label><label>Curve${choice('curveShape',['Soft','Linear','Exponential'],[.5,1,2].indexOf(r.curve))}</label></div>
         <div id="rangeGroup">

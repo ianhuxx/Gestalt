@@ -45,7 +45,9 @@ function drawReview(canvas) {
     if (!reviewURL || reviewTake !== framesCC || review.readyState < 2)
         return false;
     if (footage.blob) {
-        Overlay.draw(canvas, review, Poses.sample(poseFrames, pos), values, rows, current, fxOn, pos, $('look').value, footage.mirror);
+        // Interpolate the pose and captions from the video clock, independent of MIDI.
+        const ms=clip((review.currentTime-footage.offset)*1000,0,duration());
+        Overlay.draw(canvas, review, Poses.sample(poseFrames, ms), Take.read(framesCC, ms, rows), rows, current, fxOn, ms, $('look').value, footage.mirror);
         return true;
     }
     Overlay.draw(canvas, review, null);

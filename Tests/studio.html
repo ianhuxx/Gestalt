@@ -94,6 +94,17 @@ async function run(){
     $('qualityFilm').selectedIndex=format;
     await $('renderGo').onclick();
     if(!files.webm)throw Error($('renderStatus').textContent);
+    const expected=Math.ceil(take.frames.at(-1)[0]*(format===2?60:30)/1000);
+    if(!$('proofPlay'))throw Error('Missing review player');
+    if(options.has('stress')){
+        await wait(440);
+        const busyUntil=performance.now()+110;
+        while(performance.now()<busyUntil){} // Simulate a blocked compositor for this test only.
+    }
+    const timeout=performance.now()+12000;
+    while($('proofPlay').textContent!=='Replay'&&performance.now()<timeout&&!$('proofPlay').disabled)await wait(60);
+    requirePass($('proofMeter').value===expected&&$('proofPlay').textContent==='Replay','Rendered preview '+$('proofFrames').textContent+' · '+$('proofStats').textContent);
+    click('proofDone');
     const result=document.getElementById('result');
     result.src=URL.createObjectURL(files.webm);result.hidden=false;result.width=portraitWidth();
     function portraitWidth(){return location.search.includes('portrait')?270:800}
@@ -106,7 +117,7 @@ async function run(){
     await new Promise((resolve,reject)=>{result.onended=resolve;result.onerror=()=>reject(Error('WebM playback failed'))});
     const stats=result.getVideoPlaybackQuality();
     log('Decoded '+stats.totalVideoFrames+' frames, '+stats.droppedVideoFrames+' dropped on playback.');
-    requirePass(stats.totalVideoFrames>0,'Playback finished');
+    requirePass(stats.totalVideoFrames===total,'Playback accounted for all packets');
     result.currentTime=1.0;
     log('COMPLETE');
 }

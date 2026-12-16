@@ -336,8 +336,8 @@ function loop(now) {
         return;
     lastView = now;
     plot();
-    [1, 5, 6, 2].forEach((i, k) => {
-        const v = data.f[i], angle = k === 1 || k === 2, deg = Math.round((v - .5) * 180);
+    [1, 5, 0, 6, 2].forEach((i, k) => {
+        const v = data.f[i], angle = k === 1 || k === 3, deg = Math.round((v - .5) * 180);
         $('v' + k).textContent = v == null ? '—' : angle ? (deg > 0 ? '+' : '') + deg + '°' : percent(v);
         const b = $('bar' + k);
         b.style.left = angle ? percent(Math.min(.5, v)) : '0';

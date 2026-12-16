@@ -4,6 +4,8 @@
 namespace gestalt {
 using namespace juce;
 const Colour orange(0xffe8b76d), paper(0xfff4f3ed), quiet(0xffa8aaae), panel(0xff191a1e), rule(0xff37383e);
+const Colour accent[] = { Colour(0xffb2a3ff),Colour(0xffffac69),Colour(0xff8fc6ff),Colour(0xffb9db84),
+                          Colour(0xffff825e),Colour(0xfff5c983),Colour(0xff73d8c4),Colour(0xffff88a9) };
 struct Skin final : LookAndFeel_V4 {
     Skin(){
         setColour(TextButton::buttonColourId,Colour(0xff25272b));
@@ -15,20 +17,39 @@ struct Skin final : LookAndFeel_V4 {
         setColour(Slider::thumbColourId,paper);
         setColour(Slider::backgroundColourId,rule);
     }
+    void drawButtonBackground(Graphics& g,Button& b,const Colour& base,bool hover,bool down) override {
+        auto box=b.getLocalBounds().toFloat().reduced(.6f);
+        auto tone=down?base.darker(.18f):hover?base.brighter(.15f):base;
+        g.setColour(tone);g.fillRoundedRectangle(box,3.f);
+        g.setColour(Colours::white.withAlpha(hover?.35f:.11f));g.drawRoundedRectangle(box,3.f,1.f);
+    }
     void drawRotarySlider(Graphics& g,int x,int y,int width,int height,float position,float a,float b,Slider& s) override {
-        const float r=.45f*float(jmin(width,height)),cx=float(x)+float(width)*.5f,cy=float(y)+float(height)*.5f;
+        const float r=.48f*float(jmin(width,height)),cx=float(x)+float(width)*.5f,cy=float(y)+float(height)*.5f;
         const float angle=a+position*(b-a);
-        auto ring=[&](float to,Colour col){
-            Path p;p.addCentredArc(cx,cy,r,r,0,a,to,true);g.setColour(col);
-            g.strokePath(p,PathStrokeType(2.5f,PathStrokeType::curved,PathStrokeType::rounded));
+        const auto color=s.findColour(Slider::rotarySliderFillColourId);
+        auto radial=[&](float t,float from,float to,float lineWidth){
+            const float dx=r*std::sin(t),dy=-r*std::cos(t);
+            g.drawLine(cx+from*dx,cy+from*dy,cx+to*dx,cy+to*dy,lineWidth);
         };
-        ring(b,rule);ring(angle,orange);
-        g.setGradientFill(ColourGradient(Colour(0xff4e5157),cx,cy-r,Colour(0xff212327),cx,cy+r,false));
-        g.fillEllipse(cx-r+6,cy-r+6,2*r-12,2*r-12);
-        g.setColour(paper);
-        g.drawLine(cx+.36f*r*std::sin(angle),cy-.36f*r*std::cos(angle),
-                   cx+.73f*r*std::sin(angle),cy-.73f*r*std::cos(angle),2.5f);
-        ignoreUnused(s);
+        for(int i=0;i<=40;++i){
+            g.setColour(i%5==0?quiet:rule.brighter(.15f));
+            radial(a+(b-a)*float(i)/40.f,i%5==0?.9f:.946f,1.f,1.f);
+        }
+        auto ring=[&](float to,Colour col){
+            Path p;p.addCentredArc(cx,cy,.83f*r,.83f*r,0,a,to,true);
+            g.setColour(col);g.strokePath(p,PathStrokeType(2.2f,PathStrokeType::curved,PathStrokeType::rounded));
+        };
+        ring(b,rule);ring(angle,color);
+        auto disc=[&](float ratio,float offset){
+            float size=r*ratio;g.fillEllipse(cx-size,cy-size+offset,2*size,2*size);
+        };
+        g.setColour(Colour(0x99000000));disc(.77f,2.f);
+        g.setGradientFill(ColourGradient(Colour(0xff45484c),cx,cy-r,Colour(0xff0e0f12),cx,cy+r,false));disc(.76f,0.f);
+        g.setColour(Colour(0x9906090a));
+        for(int i=0;i<88;++i)radial(MathConstants<float>::twoPi*float(i)/88.f,.67f,.756f,.9f);
+        g.setColour(Colour(0xff0a0b0d));disc(.67f,0.f);
+        g.setGradientFill(ColourGradient(Colour(0xff56585a),cx-.15f*r,cy-.78f*r,Colour(0xff18191b),cx+.13f*r,cy+.54f*r,false));disc(.635f,0.f);
+        g.setColour(paper);radial(angle,.29f,.67f,2.7f);
     }
 };
 class Editor final : public AudioProcessorEditor,private Timer {
@@ -51,6 +72,7 @@ class Editor final : public AudioProcessorEditor,private Timer {
         auto& s=dials[slot];
         const int id=indexFor(slot);
         s.setName(names[id]);
+        s.setColour(Slider::rotarySliderFillColourId,accent[slot<8?order[slot]:selected]);
         sa[slot]=std::make_unique<State::SliderAttachment>(proc.state,ids[id],s);
         s.setDoubleClickReturnValue(true,initial[size_t(id)]);
         s.setEnabled(!proc.controlled(id));
@@ -60,6 +82,47 @@ class Editor final : public AudioProcessorEditor,private Timer {
         for(size_t j=0;j<8;++j)tabs[j].setToggleState(order[j]==selected,dontSendNotification);
         for(size_t j=8;j<11;++j)attach(j);
         repaint();
+    }
+    // Normalized diagrams. They use parameter values and never sample the audio thread.
+    void diagram(Graphics& g,const Params& v) const {
+        const auto* ix=parameter[selected];
+        const float a=v[ix[0]],b=v[ix[1]],c=v[ix[2]],tau=MathConstants<float>::twoPi;
+        g.setColour(Colour(0xff101214));g.fillRoundedRectangle(43,270,235,45,3);
+        g.setColour(Colour(0x19ffffff));
+        for(int i=1;i<12;++i)g.drawVerticalLine(44+i*19,273,312);
+        g.drawHorizontalLine(292,45,275);
+        Path trace;
+        for(int i=0;i<=224;++i){
+            const float x=i/224.f;
+            float y=0;
+            switch(selected){
+                case 0:y=a*std::exp(-13.816f*x/(.5f+4.5f*b))*(.7f+.3f*std::sin(x*(78+c*167)));break;
+                case 1:{
+                    const float w=std::sin(tau*x*(.5f+11.5f*b));
+                    y=1.f-a*(.5f+.5f*(w+c*(std::tanh(6*w)-w)));break;
+                }
+                case 2:y=.5f+.44f*a*std::sin(6*(.5f+.5f*std::sin(tau*x*(.05f+3.95f*b)))+x*14)*(1-.6f*c);break;
+                case 3:{
+                    const float r=std::pow(250.f,x-a),k=1.f/(.55f*std::pow(14.f,b));
+                    const float m=std::abs(1-c-c*r*r)/std::hypot(1-r*r,k*r);
+                    const float w=std::min(1.f,30*(1-a)+c);
+                    y=(36+20*std::log10(std::max(.0001f,1-w+w*m)))/54.f;break;
+                }
+                case 4:y=.5f+.5f*((1-a)*(2*x-1)+a*std::tanh((2*x-1)*std::pow(10.f,1.2f*b))*(.65f+.35f*c));break;
+                case 5:{
+                    const float t=x*2/(.035f*std::pow(28.f,b));
+                    y=t<.06f?1.f:a*std::pow(.88f*c,std::max(0.f,std::floor(t)-1))*std::exp(-30*std::fmod(t,1.f));break;
+                }
+                case 6:y=.5f+a*(.045f+.43f*b)*std::sin(tau*x*(.08f+2.92f*c));break;
+                default:{
+                    const float u=std::fmod(x/(.03f*std::pow(20.f,b)),1.f);
+                    y=.12f+.76f*a*(u<.1f+.9f*c?std::min(1.f,u*40):0.f);break;
+                }
+            }
+            const float py=310.f-36.f*std::clamp(y,0.f,1.f);
+            if(!i)trace.startNewSubPath(48.f,py);else trace.lineTo(48.f+float(i),py);
+        }
+        g.setColour(v[24+selected]>.5f?accent[selected]:quiet);g.strokePath(trace,PathStrokeType(1.45f));
     }
     Frame frame;
     bool fresh=false,failed=false,driven=false;
@@ -97,16 +160,25 @@ public:
         for(size_t i=0;i<8;++i){
             auto& b=gates[i];addAndMakeVisible(b);
             const int m=order[i];
-            b.setClickingTogglesState(true);b.setButtonText("FX");b.setName(names[24+m]);
+            b.setClickingTogglesState(true);b.setButtonText(String::charToString(0x25cf));b.setName(names[24+m]);
+            b.setColour(TextButton::buttonOnColourId,Colour(0xff202225));
+            b.setColour(TextButton::textColourOnId,accent[m]);
+            b.setColour(TextButton::textColourOffId,Colour(0xff707378));
             ba[i]=std::make_unique<State::ButtonAttachment>(p.state,ids[24+m],b);
             auto& tab=tabs[i];addAndMakeVisible(tab);tab.setButtonText(title[m]);
+            tab.setColour(TextButton::buttonOnColourId,accent[m]);
             tab.onClick=[this,m]{showModule(m);};
         }
         showModule(3);
+        setResizable(true,true);
+        if(auto* limits=getConstrainer())limits->setFixedAspectRatio(920.0/574.0);
+        setResizeLimits(736,459,1656,1033);
         setSize(920,574);timerCallback();startTimerHz(20);
     }
     ~Editor() override {stopTimer();setLookAndFeel(nullptr);}
     void resized() override {
+        const auto scaling=AffineTransform::scale(float(getWidth())/920.f,float(getHeight())/574.f);
+        for(auto* child:getChildren())if(dynamic_cast<Slider*>(child)||dynamic_cast<TextButton*>(child))child->setTransform(scaling);
         launch.setBounds(734,16,165,32);stop.setBounds(624,16,96,32);
         for(int i=0;i<8;++i){
             const int x=20+110*i;
@@ -117,6 +189,7 @@ public:
         for(int i=0;i<3;++i)dials[size_t(8+i)].setBounds(338+i*194,211,118,118);
     }
     void paint(Graphics& g) override {
+        g.addTransform(AffineTransform::scale(float(getWidth())/920.f,float(getHeight())/574.f));
         g.fillAll(Colour(0xff0c0d0f));
         auto label=[&](String s,int x,int y,int w,int h,float size,Colour col=paper,Justification align=Justification::centredLeft){
             g.setColour(col);g.setFont(Font(FontOptions(size)));
@@ -149,16 +222,18 @@ public:
         const auto v=proc.values();
         g.setGradientFill(ColourGradient(Colour(0xff292b2e),20,184,panel,20,357,false));
         g.fillRect(20,184,880,174);
-        label("S E L E C T E D    F X",45,215,225,26,13,orange);
-        label(title[selected],43,240,232,50,40);
-        label(selected==7?"Release to capture again":"Double-click a dial to reset",45,298,243,26,15,quiet);
+        label("S I G N A L    /    F X",45,195,225,20,12,accent[selected]);
+        label(title[selected],43,216,232,46,40);
+        diagram(g,v);
+        label(selected==7?"Release to capture again":"Double-click a dial to reset",45,319,243,22,14,quiet);
         for(int j=0;j<3;++j){
             const int i=parameter[selected][j],x=300+194*j;
             label(names[i],x,194,194,23,16,paper,Justification::centred);
-            label(display(i,v[size_t(i)]),x,321,194,25,18,orange,Justification::centred);
+            label(display(i,v[size_t(i)]),x,321,194,25,18,accent[selected],Justification::centred);
         }
         for(int j=0;j<8;++j){
             const int i=indexFor(size_t(j)),x=20+j*110;
+            if(j>0){g.setColour(rule);g.fillRect(x,411,1,100);}
             label(display(i,v[size_t(i)]),x,495,110,24,16,proc.controlled(i)?orange:paper,Justification::centred);
         }
         g.setColour(rule);g.fillRect(20,531,880,1);

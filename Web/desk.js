@@ -87,10 +87,12 @@ function assignKnob(i){
 function showModule(k){
     selectedFX=k;
     const s=$('sound');s.style.setProperty('--fx',fxColors[k]);
-    s.innerHTML='<div class="deviceHead"><button id="backModule">‹</button><strong>'+Motion.modules[k]+'</strong><button id="nextModule">›</button><span class="spacer"></span><small>'+fxNotes[k]+'</small><button id="effectPower"></button></div><div class="consoleKnobs">'+Motion.indices[k].map(i=>'<div><h3>'+Motion.labels[i]+'</h3>'+knobMarkup(i,true)+'<output id="val'+i+'"></output><button id="assign'+i+'">Assign</button></div>').join('')+'</div><div class="fxHint">'+fxHelp[k]+'</div>';
+    s.innerHTML='<div class="deviceHead"><button id="backModule">‹</button><strong>'+Motion.modules[k]+'</strong><button id="nextModule">›</button><span class="spacer"></span><small>'+fxNotes[k]+'</small><button id="effectPower"></button></div><canvas id="responseGraph" aria-label="Parameter response illustration"></canvas><div class="consoleKnobs">'+Motion.indices[k].map(i=>'<div><h3>'+Motion.labels[i]+'</h3>'+knobMarkup(i,true)+'<output id="val'+i+'"></output><button id="assign'+i+'">Assign</button></div>').join('')+'</div><div class="fxHint">'+fxHelp[k]+'</div>';
     bindKnobs(s);
     for(const i of Motion.indices[k])$('assign'+i).onclick=()=>assignKnob(i);
     $('effectPower').onclick=()=>toggleModule(k);
+    $('backModule').ariaLabel='Previous effect';
+    $('nextModule').ariaLabel='Next effect';
     const step=j=>showModule(Motion.order[(Motion.order.indexOf(k)+j+8)%8]);
     $('backModule').onclick=()=>step(-1);$('nextModule').onclick=()=>step(1);
     paintRack();
@@ -117,6 +119,7 @@ function paintRack(){
         dial($('knob'+i),current[i],on,i);
     }
     if(!$('sound').hidden&&$('effectPower')){
+        paintResponse();
         $('effectPower').textContent=fxOn[selectedFX]?'On':'Bypassed';
         for(const i of Motion.indices[selectedFX]){
             dial($('fine'+i),current[i],fxOn[selectedFX],i);

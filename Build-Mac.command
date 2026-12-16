@@ -7,7 +7,7 @@ ctest --test-dir build-mac -C Release -V --timeout 90
 ROOT="$PWD/build-mac/Gestalt_artefacts/Release"
 for EFFECT in "$ROOT/AU/Gestalt.component" "$ROOT/VST3/Gestalt.vst3" "$ROOT/Standalone/Gestalt.app"; do
   test -d "$EFFECT"
-  lipo -verify_arch arm64 x86_64 "$EFFECT/Contents/MacOS/Gestalt"
+  lipo "$EFFECT/Contents/MacOS/Gestalt" -verify_arch arm64 x86_64
   codesign --force --sign - --timestamp=none "$EFFECT"
   codesign --verify --strict "$EFFECT"
 done

@@ -51,7 +51,7 @@
  <button id="play" class="play"><span>▶</span> Play synth</button><button id="load" title="Loop a local audio file">＋ Audio file</button><input id="audiofile" type="file" accept="audio/*" hidden>
  <button id="rec" title="Save gesture performance as a MIDI CC file"><i></i>Record MIDI</button>
  <input type="file" id="vidfile" accept="video/*" hidden>
- <div class="spacer"></div><span id="status" role="status">Camera off</span><small class="rev">G / 05</small>
+ <div class="spacer"></div><span id="status" role="status">Camera off</span><small class="rev">G / 06</small>
 </footer>
 </main>
 <dialog id="modal"><div class="cap"><h2 id="heading"></h2><button id="close" aria-label="Close">×</button></div><div id="body"></div></dialog>
