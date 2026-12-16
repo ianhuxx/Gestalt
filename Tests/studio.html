@@ -1,0 +1,118 @@
+<!doctype html><meta charset="utf-8">
+<title>Gestalt studio integration checks</title>
+<h2>Gestalt studio checks</h2>
+<button id="start">Run studio checks</button>
+<pre id="report"></pre>
+<video id="result" controls muted playsinline width="800" hidden></video>
+<iframe title="Studio test" width="1220" height="870"></iframe>
+<script>
+'use strict';
+const frame=document.querySelector('iframe');
+const log=message=>document.getElementById('report').textContent+=message+'\n';
+const wait=ms=>new Promise(done=>setTimeout(done,ms));
+const requirePass=(ok,name)=>{if(!ok)throw Error(name);log('PASS  '+name)};
+async function fixture(){
+ const image=new Image();image.crossOrigin='anonymous';image.src='https://storage.googleapis.com/mediapipe-assets/woman_hands.jpg';await image.decode();
+ const c=document.createElement('canvas');const portrait=location.search.includes('portrait');
+ c.width=portrait?360:640;c.height=portrait?640:360;
+ const ctx=c.getContext('2d'),stream=c.captureStream(20),parts=[];
+ const rec=new MediaRecorder(stream),stop=new Promise(resolve=>rec.onstop=resolve);
+ rec.ondataavailable=e=>parts.push(e.data);rec.start();
+ for(let k=0;k<68;k++){
+   const width=Math.min(c.width-10,image.width*c.height/image.height),height=width*image.height/image.width;
+   ctx.fillStyle='#151515';ctx.fillRect(0,0,c.width,c.height);ctx.drawImage(image,(c.width-width)/2+15*Math.sin(k/12),(c.height-height)/2,width,height);
+   await wait(50);
+ }
+ rec.stop();await stop;stream.getTracks().forEach(t=>t.stop());
+ const clip=new File(parts,'fixture.webm',{type:rec.mimeType});
+ return clip;
+}
+async function run(){
+    const app=frame.contentWindow,doc=app.document,$=id=>doc.getElementById(id);
+    const click=id=>$(id).click();
+    const change=(el,value)=>{el.value=value;el.dispatchEvent(new Event('change'))};
+    const files={};
+    app.download=(bytes,type,ext)=>{files[ext]=bytes};
+    click('reset');
+    change($('scene'),'0');
+    requirePass($('scene').options.length>=12,'Factory presets populated');
+    $('r0').querySelector('.solo').click();
+    click('onlyActive');
+    requirePass($('activeCount').textContent==='1 / 6' && $('r1').hidden,'Solo and active filter');
+    click('onlyActive');
+    $('r0').querySelector('.more').click();
+    change($('response'),'1');
+    click('flip');click('apply');
+    click('manage');
+    $('presetName').value='Session '+Date.now();
+    click('share');
+    const saved=JSON.parse(files['gestalt-preset.json']);
+    requirePass(saved.rows[0].mode==='switch'&&saved.rows[0].solo&&saved.rows[0].hi===0,'Custom behavior, reverse range and export');
+    click('saveNew');const savedIndex=$('scene').value;
+    change($('scene'),'5');requirePass($('activeCount').textContent==='1 / 6','One-gesture scene');
+    change($('scene'),savedIndex);requirePass($('r0').querySelector('.solo').getAttribute('aria-pressed')==='true','Saved preset recalled');
+    click('manage');
+    const item=[...$('savedList').querySelectorAll('.savedline')].find(e=>e.firstChild.textContent===saved.name);
+    item.lastChild.click();item.lastChild.click();click('close');
+    change($('scene'),'10');
+    const source={name:'Test keyboard'};app.setInput(source);
+    source.onmidimessage({data:[176,20,116]});
+    await wait(350);
+    requirePass(+$('knob0').getAttribute('aria-valuenow')===91,'External MIDI drives reverb');
+    app.setInput(null);
+    change($('scene'),'0');
+    const options=new URLSearchParams(location.search);
+    const clip=await fixture();
+    if(options.has('ink'))change($('look'),'ink');
+    if(options.has('capture')){
+        // Inject a stream of real hand imagery in this iframe only. Never request a webcam.
+        const fixtureVideo=document.createElement('video');
+        fixtureVideo.muted=true;fixtureVideo.loop=true;fixtureVideo.src=URL.createObjectURL(clip);
+        await fixtureVideo.play();
+        Object.defineProperty(app.navigator,'mediaDevices',{value:{getUserMedia:async()=>fixtureVideo.captureStream()}});
+        await app.startCamera();
+        if(!$('cam').textContent.includes('Stop camera'))throw Error($('status').textContent);
+        click('vid');click('rawTake');await wait(2100);click('vid');await wait(500);
+        fixtureVideo.pause();
+        requirePass(files['source.webm']?.size>100,'Clean capture from camera stream');
+    }else{
+        await app.startCamera(clip,true);
+        if(!$('cam').textContent.includes('Stop video'))throw Error($('status').textContent);
+        click('auto');await wait(2450);click('write');
+    }
+    click('saveTake');click('cam');
+    const take=JSON.parse(files['gestalt.json']);
+    requirePass(take.poses.length>8 && take.frames.length>8,'Pose and automation capture');
+    const input=new DataTransfer();
+    input.items.add(new File([files['gestalt.json']],'test.gestalt.json',{type:'application/json'}));
+    $('takeFile').files=input.files;await $('takeFile').onchange({target:$('takeFile')});
+    requirePass(!$('exportFilm').disabled && $('status').textContent.includes('Take loaded'),'Saved take reimport');
+    click('exportFilm');
+    const sourceFile=new DataTransfer();sourceFile.items.add(options.has('capture')?new File([files['source.webm']],'capture.webm',{type:'video/webm'}):clip);
+    $('relink').files=sourceFile.files;$('relink').onchange({target:$('relink')});
+    const format=Number(new URLSearchParams(location.search).get('format')||0);
+    $('qualityFilm').selectedIndex=format;
+    await $('renderGo').onclick();
+    if(!files.webm)throw Error($('renderStatus').textContent);
+    const result=document.getElementById('result');
+    result.src=URL.createObjectURL(files.webm);result.hidden=false;result.width=portraitWidth();
+    function portraitWidth(){return location.search.includes('portrait')?270:800}
+    await new Promise((resolve,reject)=>{result.onloadeddata=resolve;result.onerror=()=>reject(Error('WebM decode failed'))});
+    const fps=format===2?60:30,total=Math.ceil(take.frames.at(-1)[0]*fps/1000);
+    const portrait=location.search.includes('portrait');
+    requirePass((portrait?result.videoHeight:result.videoWidth)===(format?1920:1280)&&Math.abs(result.duration-total/fps)<.002,
+      'WebM resolution and duration '+result.videoWidth+' x '+result.videoHeight+' / '+total+' frames / '+result.duration.toFixed(3)+' s');
+    await result.play();
+    await new Promise((resolve,reject)=>{result.onended=resolve;result.onerror=()=>reject(Error('WebM playback failed'))});
+    const stats=result.getVideoPlaybackQuality();
+    log('Decoded '+stats.totalVideoFrames+' frames, '+stats.droppedVideoFrames+' dropped on playback.');
+    requirePass(stats.totalVideoFrames>0,'Playback finished');
+    result.currentTime=1.0;
+    log('COMPLETE');
+}
+document.getElementById('start').onclick=e=>{
+    e.target.disabled=true;
+    frame.onload=()=>run().catch(err=>log('ERROR '+err.message+' '+err.stack));
+    frame.src='../Gestalt.html';
+};
+</script>

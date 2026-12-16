@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="referrer" content="no-referrer">
+<title>Gestalt — Gesture FX</title>
+<style>/*STYLE*/</style>
+</head>
+<body>
+<main>
+<header>
+ <div class="brand">
+    <svg viewBox="0 0 48 44" aria-hidden="true" width="44" fill="none" stroke="currentColor" stroke-width="4">
+      <path d="M42 14A20 20 0 1 0 42 30M36 16A13.5 13.5 0 1 0 36 29M30 18A7 7 0 1 0 30 27"/>
+      <path d="M23 22H46V33L35 42H22"/>
+    </svg>
+    <strong>Gestalt</strong><small>G–08</small>
+  </div>
+  <div class="scene">
+    <button id="prev" aria-label="Previous preset">‹</button>
+    <select id="scene" aria-label="Preset"></select>
+    <button id="next" aria-label="Next preset">›</button>
+    <button id="manage" title="Save, import or export presets" aria-label="Manage presets">
+      <svg viewBox="0 0 20 20" width="17" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3 3H14L17 6V17H3ZM6 3V8H13V3M7 17V12H13V17"/></svg>
+    </button>
+  </div>
+  <input type="file" id="presetFile" accept=".json" hidden>
+  <div class="actions"><button id="midi"><i></i>Connect</button><button id="vid">Video</button><button id="help" aria-label="Quick guide">?</button></div>
+</header>
+<nav><button id="perform" class="sel">Perform</button><button id="sounds">Effects</button><button id="auto">Automation</button><span class="spacer"></span><button id="link" hidden>Link FX</button><button id="setup">Calibrate</button><button id="cam" class="hot"><svg width="17" height="16" viewBox="0 0 18 16"><rect x="1" y="3" width="11" height="10" rx="2"/><path d="M12 6 17 3V13L12 10Z"/></svg>Start camera</button></nav>
+<div class="upper">
+<section class="scope">
+ <div class="cap"><span class="label"><i id="signal"></i><span id="mode">IDLE</span></span><span id="count">00 HANDS</span><div class="spacer"></div><select id="look" aria-label="Video overlay"><option value="prism">Prism</option><option value="halo">Halo</option><option value="sonar">Radar</option><option value="wire">Contour</option><option value="score">Staff</option><option value="chrome">Chrome</option><option value="ink">Ink</option><option value="clean">Clean</option></select><button id="hold" title="Suspend motion output (space)">Ⅱ &nbsp; HOLD</button><button id="quality" title="Cycle tracking speed and display detail">Live 20</button><button id="full" title="Expand tracking view" aria-label="Expand tracking view">⛶</button></div>
+ <div class="field"><video muted playsinline hidden></video><canvas id="stage" aria-label="Your live video and tracking overlays"></canvas><div id="welcome"><div><button id="startLive">Use camera</button><button id="openLocal">Open video</button></div></div><div id="instr"></div></div>
+ <div class="reads" id="reads"></div>
+</section>
+<section id="sound" hidden></section>
+<section class="patch"><section id="patchMain">
+ <div class="cap"><h2>Routing</h2><span id="activeCount" class="tiny"></span><div class="spacer"></div><button id="onlyActive">Active only</button><button id="reset">↺ &nbsp;Reset</button></div>
+ <div class="headrow"><span>IN</span><span>GESTURE</span><span>PARAMETER</span><span>CC</span></div>
+ <div id="rows"></div>
+ <div class="slew"><label for="smooth">Smoothing</label><input id="smooth" type="range" min="0" max="350" step="5" value="55"><output id="smoothval">55 ms</output></div>
+</section><section id="inspect" hidden></section></section>
+</div>
+<div id="rack"></div>
+<section id="timeline" hidden>
+<div class="cap"><h2>Automation</h2><select id="lane" aria-label="Curve lane"></select><button id="write"><i></i> Write</button><button id="read">▶ Read</button><button id="undo">Undo</button><div class="spacer"></div><label><input id="repeat" type="checkbox"> Loop</label><span id="time">0.00 s</span></div>
+<canvas id="curve" aria-label="Draw automation by dragging over the recorded curve"></canvas>
+<div class="cap"><span id="takeinfo">Write a take, then drag on the curve to edit it.</span><div class="spacer"></div><button id="importTake">Import</button><input type="file" id="takeFile" accept=".json" hidden><button id="saveTake">Save take</button><button id="exportFilm">Render video</button><button id="saveMid">Export MIDI</button></div>
+</section>
+<footer>
+ <button id="play" class="play"><span>▶</span> Play synth</button><button id="load" title="Loop a local audio file">＋ Audio file</button><input id="audiofile" type="file" accept="audio/*" hidden>
+ <button id="rec" title="Save gesture performance as a MIDI CC file"><i></i>Record MIDI</button>
+ <input type="file" id="vidfile" accept="video/*" hidden>
+ <div class="spacer"></div><span id="status" role="status">Camera off</span><small class="rev">G / 05</small>
+</footer>
+</main>
+<dialog id="modal"><div class="cap"><h2 id="heading"></h2><button id="close" aria-label="Close">×</button></div><div id="body"></div></dialog>
+<script>/*CORE*/</script>
+<script>/*PAINT*/</script>
+<script>/*AUDIO*/</script>
+<script>/*APP*/</script>
+</body></html>

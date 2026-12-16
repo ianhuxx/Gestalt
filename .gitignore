@@ -1,4 +1,6 @@
-/build*/
+/build-*/
+/build/
+/Examples/*.mid
 /Gestalt.html
 /BuildTools/__pycache__/
 /Tests/__pycache__/

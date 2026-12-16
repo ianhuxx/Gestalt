@@ -1,0 +1,87 @@
+<!doctype html><meta charset="utf-8"><title>Gestalt performance test</title>
+<h2>Video → gesture → curve → playback</h2><pre id="report">Preparing a short local test clip…</pre>
+<iframe title="Controller under test" width="1150" height="850"></iframe>
+<script>
+const log=message=>document.getElementById('report').textContent+='\n'+message;
+const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+async function test(){
+ const app=document.querySelector('iframe').contentWindow,doc=app.document;
+ const $=id=>doc.getElementById(id);
+ const image=new Image();image.crossOrigin='anonymous';image.src='https://storage.googleapis.com/mediapipe-assets/woman_hands.jpg';await image.decode();
+ const c=document.createElement('canvas');c.width=640;c.height=360;
+ const ctx=c.getContext('2d'),stream=c.captureStream(20),parts=[];
+ const rec=new MediaRecorder(stream),stop=new Promise(resolve=>rec.onstop=resolve);
+ rec.ondataavailable=e=>parts.push(e.data);rec.start();
+ for(let k=0;k<86;k++){
+   const width=Math.min(600,image.width*360/image.height),height=width*image.height/image.width;
+   ctx.fillStyle='#151515';ctx.fillRect(0,0,640,360);ctx.drawImage(image,(640-width)/2+18*Math.sin(k/12),(360-height)/2,width,height);
+   await delay(50);
+ }
+ rec.stop();await stop;stream.getTracks().forEach(t=>t.stop());
+ const clip=new File(parts,'fixture.webm',{type:rec.mimeType});
+ log('Clip size: '+clip.size+' bytes.');
+ let detected=0,total=0,lag=0,first=0,driver,output={},midi=0;
+ const create=app.createTracker;
+ app.createTracker=async(pref,accept,failed)=>{
+    const t=await create(new URLSearchParams(location.search).get('device')||pref,data=>{
+       if(!first)first=app.performance.now();total++;lag+=app.performance.now()-data.time;
+       if(data.result.landmarks.length===2)detected++;
+       accept(data);
+    },failed);
+    driver=t.backend+(t.worker?' worker':' main thread');log(driver+' initialized');return t;
+ };
+ // Replace downloads and the MIDI endpoint only inside this disposable test page.
+ app.download=(bytes,type,ext)=>{output[ext]=bytes};
+ app.connect({name:'Test sink',send(bytes){if(bytes[0]===176)midi++}});
+ await app.startCamera(clip);
+ if(!$('cam').textContent.includes('Stop video'))throw Error($('status').textContent);
+ if(location.search.includes('audio')){
+     const audio=app.AudioContext;
+     app.AudioContext=class extends audio{
+         constructor(opts){
+             super(opts);
+             // Exercise recording at normal levels without playing sound on the user's device.
+             const compressor=this.createDynamicsCompressor.bind(this);
+             this.createDynamicsCompressor=()=>{
+                 const node=compressor(),connect=node.connect.bind(node);
+                 node.connect=dest=>dest===this.destination?dest:connect(dest);
+                 return node;
+             };
+         }
+     };
+     await $('play').onclick();
+ }
+ $('vid').click();$('filmTake').click();
+ await delay(3100);
+ log('Measured '+total+' frames, '+detected+' with two hands, '+Math.round(lag/total)+' ms mean round trip, '+(total*1000/(app.performance.now()-first)).toFixed(1)+' fps.');
+ if(!total||!detected)throw Error('No hands tracked');
+ if(!$('vid').textContent.includes('Stop'))throw Error('Capture not running');
+ $('vid').click();await delay(320);
+ $('saveMid').click();$('saveTake').click();
+ const frames=JSON.parse(output['gestalt.json']).frames;
+ log('Curve points: '+frames.length+', CC messages: '+midi+', MIDI bytes: '+output.mid.length+', recorded video bytes: '+(output.webm||output.mp4)?.size);
+ if(!midi||!frames.some(a=>a[1]!=null)||!(output.webm||output.mp4)?.size)throw Error('No data');
+ await delay(1550);
+ const baseline=midi;$('read').click();await delay(1000);
+ if(midi<=baseline||$('read').disabled)throw Error('No playback');
+ log('PASS • Curve playback sent '+(midi-baseline)+' CCs after video stopped.');
+ if(!app.drawReview($('stage')))throw Error('Video review unavailable.');
+ log('PASS • Recorded display decoded during curve playback.');
+ $('read').click();app.connect(null);
+ if(location.search.includes('audio')){
+     const ctx=new OfflineAudioContext(2,48000,48000);
+     const track=await ctx.decodeAudioData(await output.webm.arrayBuffer());
+     const peak=track.getChannelData(0).reduce((a,v)=>Math.max(a,Math.abs(v)),0);
+     if(!(peak>0))throw Error('Silent audio');
+     log('PASS Audio track '+track.duration.toFixed(2)+' s, peak '+peak.toFixed(3));
+     $('play').click();
+ }
+ log('COMPLETE');
+}
+const appFrame=document.querySelector('iframe');
+document.getElementById('report').textContent='Ready for an automated 4-second video test.';
+const trigger=document.createElement('button');trigger.textContent='Run performance test';document.querySelector('h2').after(trigger);
+trigger.onclick=()=>{
+ trigger.disabled=true;appFrame.onload=()=>test().catch(e=>log('ERROR '+e.message+' '+e.stack));appFrame.src='../Gestalt.html';
+};
+</script>

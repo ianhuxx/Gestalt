@@ -1,0 +1,66 @@
+name: Build and test Gestalt
+on:
+  push:
+    branches: [main]
+    paths-ignore: ['**.md']
+  workflow_dispatch:
+concurrency:
+  group: native-${{ github.ref }}
+  cancel-in-progress: true
+permissions:
+  contents: read
+jobs:
+  plugin:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2022, macos-15]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Controller checks
+        run: |
+          python BuildTools/assemble.py
+          node Tests/rack.test.cjs
+          node Tests/core.test.cjs
+          node Tests/studio.test.cjs
+          python -B Tests/osc_test.py
+      - if: runner.os == 'Windows'
+        name: Build VST3 and standalone, run DSP and bridge checks
+        shell: cmd
+        run: call Build-Windows.cmd
+      - if: runner.os == 'Windows'
+        uses: actions/upload-artifact@v4
+        with:
+          name: Gestalt-Windows-x64
+          path: |
+            build-win/Gestalt_artefacts/Release/VST3/
+            build-win/Gestalt_artefacts/Release/Standalone/Gestalt.exe
+            Gestalt.html
+            README.md
+          if-no-files-found: error
+      - if: runner.os == 'macOS'
+        name: Build AU, VST3 and standalone, run checks, validate AU
+        run: |
+          bash Build-Mac.command
+          root="$PWD/build-mac/Gestalt_artefacts/Release"
+          dest="$HOME/Library/Audio/Plug-Ins/Components"
+          mkdir -p "$dest"
+          ditto "$root/AU/Gestalt.component" "$dest/Gestalt.component"
+          auval -v aufx Gstf Gest
+          ditto -c -k --keepParent "$root/Standalone/Gestalt.app" Gestalt-App.zip
+          ditto -c -k --keepParent "$root/AU/Gestalt.component" Gestalt-AU.zip
+          ditto -c -k --keepParent "$root/VST3/Gestalt.vst3" Gestalt-VST3.zip
+      - if: runner.os == 'macOS'
+        uses: actions/upload-artifact@v4
+        with:
+          name: Gestalt-Mac-universal
+          path: |
+            Gestalt-*.zip
+            Gestalt.html
+            README.md
+          if-no-files-found: error
