@@ -1,24 +1,55 @@
-# Validation
+# Test plan for Gestalt 0.6
 
-The camera controller and the plug-in are separate processes. No camera access or browser work occurs inside processBlock. Native project files still require a platform build, DAW testing, licensing review and signing.
+## Fast checks
 
-## Automated checks
+From the repository root, use a current Node.js and Python 3.
 
-- Run node Tests/core.test.cjs, node Tests/studio.test.cjs, node Tests/rack.test.cjs and python -B Tests/osc_test.py.
-- Serve the project over localhost to use Tests/studio.html?format=1&portrait, Tests/studio.html?format=2&capture&ink and Tests/performance.html?audio. Use only the bundled or developer-provided test fixtures.
-- Run node BuildTools/demo.cjs to generate a short dry/wet musical comparison.
-- Run the platform build script for native tests. The workflow is manual. It has no publication step.
+```sh
+python BuildTools/assemble.py
+node Tests/core.test.cjs
+node Tests/studio.test.cjs
+node Tests/rack.test.cjs
+node Tests/display.test.cjs
+node Tests/proof.test.cjs
+python -B Tests/osc_test.py
+```
 
-## Measurements on the controller before this patch
+The preview test uses a virtual decoder and clock. It checks 30/60 fps, one-frame and long clips, repeated playback, bounded memory, pause accounting, a 110 ms late callback and disposal. Use the browser test for real codec performance.
 
-- GPU worker test clip returned 59 frames with two detected hands in all 59, average round trip 53 ms, 19.1 observed tracking frames/s. MIDI test sink received 90 CC messages, and 34 more during playback. The audio track decoded.
-- Portrait 1080 × 1920 at 30 fps, 74 frames. Landscape 1920 × 1080 at 60 fps, 125 frames. Local playback reported 6 and 10 dropped frames respectively. Offline output cadence exceeds measured detection cadence by interpolating pose and control data.
-- The updated JS engine passed isolated tests at 44.1, 48 and 96 kHz. This is separate from browser integration. Run the checks above on the rebuilt page.
+## Native checks
 
-## Remaining release gates
+Run the platform build described in [BUILD.md](BUILD.md). The build runs the following checks in Release mode.
 
-1. Build native VST3 and AU. Test audio buses, recall, stale bridge frames, disconnection while Stutter is engaged, automated bypass and offline bounce. When recording Stutter, explicitly return Mix to 0 before stopping.
-2. Measure render time under representative 64 and 128 sample buffers on Intel, Apple silicon and Windows x64 with camera, multiple instances and recording. Log audio dropouts separately from video frame drops.
-3. Confirm Control Link in an actual host with two tracks, an external insert, and independent automation lanes. Record with Latch, disengage live input and compare Read against the take.
-4. Test with the performer’s hand sizes, left/right swap, side lighting, fast crossings and occlusion. Check 0 and 100 repeatedly before a live set. Confirm device permissions with the performance network disconnected after caching model resources.
-5. Cross-check camera and DAW timestamps with an audible and visible cue before a long performance. Move the final audio from the DAW into a video editor when exact sync is required.
+- **Engine** exercises exact bypass, a reverb tail, random extreme controls, mono and stereo at 44.1, 48, 96 and 192 kHz. The final benchmark times approximately ten seconds of stereo DSP in blocks of 128. Multiply elapsed seconds by ten to estimate percent of one core. These numbers exclude the host, controller, driver, graphics and camera inference.
+- **Bridge** opens the loopback endpoint and checks the controller handshake.
+- **VST3Host** scans the built VST3 from a separate JUCE host, creates an instance, checks its parameter count, round-trips state and processes stereo impulses at 48 kHz in 64, 128 and 512 sample blocks. It fails on silent, unbounded or non-finite output.
+- The Mac build verifies both architectures and ad hoc signatures. The Mac CI job installs the AU on a temporary machine, waits for registration and runs Apple’s `auval -v aufx Gstf Gest`.
+
+For a C++ engine-only check without JUCE downloads use
+
+```sh
+cmake -S . -B build-engine -DENGINE_ONLY=ON -DCMAKE_BUILD_TYPE=Release
+cmake --build build-engine --config Release
+ctest --test-dir build-engine -C Release -V
+```
+
+## Browser checks
+
+After assembling the page, run `python -m http.server 8124 --bind 127.0.0.1` in the project directory. Use Chrome or Edge. Open each link separately and click Run. These tests load a public [MediaPipe photograph](https://storage.googleapis.com/mediapipe-assets/woman_hands.jpg) in a moving 20 fps clip. The camera fixture uses this stream in the test frame. It does not access a physical camera. Keep the test window in the foreground. Ctrl+C stops the server.
+
+| Test | Verify |
+| --- | --- |
+| [Audio and curves](http://127.0.0.1:8124/Tests/performance.html?audio) | Detection, automation recording, CC replay and decoded audio |
+| [Landscape Ink](http://127.0.0.1:8124/Tests/studio.html?format=2&capture&ink) | Clean capture, relink, 1920 × 1080 export and playback |
+| [Portrait](http://127.0.0.1:8124/Tests/studio.html?format=2&portrait) | 1080 × 1920, 60 fps |
+| [Landscape under load](http://127.0.0.1:8124/Tests/studio.html?format=2&ink&capture&stress) | Deliberate 110 ms main-thread stall during preview |
+| [Portrait under load](http://127.0.0.1:8124/Tests/studio.html?format=2&portrait&stress) | Same stall for vertical video |
+
+Compare the player’s drawn frame count with the expected count. The preview decoder validates timestamps and draws each packet in sequence. At 60 fps it buffers at most twelve pictures including pending requests. Late screen refreshes may lengthen silent review. A separate browser player opens the generated WebM and reports [total and dropped frames](https://developer.mozilla.org/en-US/docs/Web/API/VideoPlaybackQuality). A successful draw does not guarantee a physical refresh. The 60 fps file can contain repeated source pictures when the input runs below 60 fps.
+
+## Before a live show
+
+1. Check the camera, exposure, hands, orientation, actual interface and the chosen DAW buffer size. Load the model before starting. Confirm that closing and opening each hand reaches 0 and 100% after calibration.
+2. Record a short automation pass in a copy of the session. Check for end-of-gesture releases when tracking is lost. Try two instances, leave one disconnected, then verify that only the desired track follows the controller.
+3. Test Stutter press and release, close the controller during a held slice, and check recovery. Use **Release** before DAW playback. Reload the project, compare automation and bounce offline.
+4. Rehearse for the intended duration with monitoring enabled. Watch the host's audio deadline meter separately from video FPS. Confirm the Mac AU and Windows VST3 in your actual host. The automated checks do not cover commercial DAWs, device permissions, Intel Mac runtime performance or stage lighting.

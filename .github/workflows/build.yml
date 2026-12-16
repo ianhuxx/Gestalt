@@ -27,6 +27,7 @@ jobs:
           python BuildTools/assemble.py
           node Tests/rack.test.cjs
           node Tests/display.test.cjs
+          node Tests/proof.test.cjs
           node Tests/core.test.cjs
           node Tests/studio.test.cjs
           python -B Tests/osc_test.py
@@ -41,7 +42,7 @@ jobs:
           $root = 'build-win/Gestalt_artefacts/Release'
           New-Item -ItemType Directory -Path dist
           Copy-Item "$root/VST3/Gestalt.vst3" dist -Recurse
-          Copy-Item "$root/Standalone/Gestalt.exe", 'Gestalt.html', 'README.md' dist
+          Copy-Item "$root/Standalone/Gestalt.exe", 'Gestalt.html', 'README.md', 'BUILD.md', 'DESIGN.md', 'TESTS.md' dist
       - if: runner.os == 'Windows'
         uses: actions/upload-artifact@v6
         with:
@@ -56,6 +57,16 @@ jobs:
           dest="$HOME/Library/Audio/Plug-Ins/Components"
           mkdir -p "$dest"
           ditto "$root/AU/Gestalt.component" "$dest/Gestalt.component"
+          plutil -p "$dest/Gestalt.component/Contents/Info.plist"
+          # Only refresh the disposable runner's cached AU list, never the user's Mac.
+          killall AudioComponentRegistrar 2>/dev/null || true
+          for retry in {1..10}; do
+            sleep 2
+            auval -a > "$RUNNER_TEMP/components.txt"
+            if grep -E 'aufx[[:space:]]+Gstf[[:space:]]+Gest' "$RUNNER_TEMP/components.txt"; then
+              break
+            fi
+          done
           auval -v aufx Gstf Gest
           ditto -c -k --keepParent "$root/Standalone/Gestalt.app" Gestalt-App.zip
           ditto -c -k --keepParent "$root/AU/Gestalt.component" Gestalt-AU.zip
@@ -68,4 +79,7 @@ jobs:
             Gestalt-*.zip
             Gestalt.html
             README.md
+            BUILD.md
+            DESIGN.md
+            TESTS.md
           if-no-files-found: error

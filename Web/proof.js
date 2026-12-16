@@ -31,7 +31,8 @@ class ProofPlayer {
         this.close();
         const session=this.session;
         this.sent=this.shown=this.stalls=0;
-        this.base=this.next=null;
+        this.base=this.next=this.pausedAt=null;
+        this.flushing=false;
         this.drained=false;
         this.primed=false;
         const failed=err=>{
@@ -68,11 +69,16 @@ class ProofPlayer {
         }
     }
     pause(){
+        if(!this.running)return;
+        this.pausedAt=performance.now();
         this.running=false;
         cancelAnimationFrame(this.raf);
     }
     resume(){
         if(this.running)return;
+        if(this.base!==null && this.pausedAt!==null)
+            this.base+=performance.now()-this.pausedAt;
+        this.pausedAt=null;
         this.next=null;
         this.running=true;
         this.raf=requestAnimationFrame(this.tick);
@@ -131,7 +137,7 @@ function proof(result){
     function start(){
         info.textContent=width+' × '+height+'   ·   '+fps+' fps   ·   Saved WebM   /   Silent review';
         play.textContent='Pause';
-        try{player.flushing=false;player.reset()}catch{player.close();failed()}
+        try{player.reset()}catch{player.close();failed()}
     }
     play.onclick=()=>{
         if(player.running){player.pause();play.textContent='Play'}
@@ -146,3 +152,5 @@ function proof(result){
     },{once:true});
     start();
 }
+
+if(typeof module!=='undefined'&&module.exports)module.exports=ProofPlayer;
