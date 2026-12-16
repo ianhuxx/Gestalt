@@ -6,7 +6,14 @@ Control an eight-effect stereo rack with your hands. Use a camera or a recorded 
 
 ## Get a build
 
-Visit [Build and test Gestalt](https://github.com/ianhuxx/Gestalt/actions/workflows/build.yml), open a successful run and scroll to **Artifacts**. Sign in to GitHub to download a build. Each archive includes the controller. These are development builds for testing. Windows builds are unsigned. Mac bundles use local ad hoc signing without Apple notarization.
+| 0.6 development build | Contents | SHA-256 of the downloaded zip |
+| --- | --- | --- |
+| [Gestalt-Windows-x64](https://github.com/ianhuxx/Gestalt/actions/runs/49840595103/artifacts/17018744028) | VST3, EXE and camera controller | `1b2ddc7004a89d687e1c8e863022b96c3d8fa72dc009f251d484101fbb9267d2` |
+| [Gestalt-Mac-universal](https://github.com/ianhuxx/Gestalt/actions/runs/49840595103/artifacts/17022660874) | VST3, AU, app and camera controller | `e8fba24677acf42867bbb9d7ca110682d5f95f07d6fd0480bced39edb28a622b` |
+
+[Build log](https://github.com/ianhuxx/Gestalt/actions/runs/49840595103) · [Preview frame counts, CPU measurements and validation](VALIDATION.md) · [Source at e082060](https://github.com/ianhuxx/Gestalt/tree/e082060f396e3020c541610ae698891c81ea8deb)
+
+The links above require a GitHub sign-in. These archives expire on March 16, 2027. For a newer build, visit [Build and test Gestalt](https://github.com/ianhuxx/Gestalt/actions/workflows/build.yml), open a successful run and scroll to **Artifacts**. These are development builds for testing. Windows builds are unsigned. Mac bundles use local ad hoc signing without Apple notarization.
 
 | Target | Windows x64 | macOS Intel and Apple silicon |
 | --- | --- | --- |
