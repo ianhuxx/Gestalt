@@ -1,7 +1,7 @@
-name: Build and test Gestalt
+name: Verify Gestalt on Intel macOS
 on:
   push:
-    branches: [main]
+    branches: [ci/macos-intel]
     paths-ignore: ['**.md']
   workflow_dispatch:
 concurrency:
@@ -11,11 +11,7 @@ permissions:
   contents: read
 jobs:
   plugin:
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [windows-2022, macos-15]
-    runs-on: ${{ matrix.os }}
+    runs-on: macos-15-intel
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v5
@@ -31,27 +27,10 @@ jobs:
           node Tests/core.test.cjs
           node Tests/studio.test.cjs
           python -B Tests/osc_test.py
-      - if: runner.os == 'Windows'
-        name: Build VST3 and standalone, run DSP and bridge checks
-        shell: cmd
-        run: call Build-Windows.cmd
-      - if: runner.os == 'Windows'
-        name: Stage Windows bundles
-        shell: pwsh
+      - name: Build AU, VST3 and standalone, run checks, validate AU
         run: |
-          $root = 'build-win/Gestalt_artefacts/Release'
-          New-Item -ItemType Directory -Path dist
-          Copy-Item "$root/VST3/Gestalt.vst3" dist -Recurse
-          Copy-Item "$root/Standalone/Gestalt.exe", 'Gestalt.html', 'README.md', 'BUILD.md', 'DESIGN.md', 'TESTS.md' dist
-      - if: runner.os == 'Windows'
-        uses: actions/upload-artifact@v6
-        with:
-          name: Gestalt-Windows-x64
-          path: dist/
-          if-no-files-found: error
-      - if: runner.os == 'macOS'
-        name: Build AU, VST3 and standalone, run checks, validate AU
-        run: |
+          uname -m
+          test "$(uname -m)" = x86_64
           bash Build-Mac.command
           root="$PWD/build-mac/Gestalt_artefacts/Release"
           dest="$HOME/Library/Audio/Plug-Ins/Components"
@@ -68,13 +47,15 @@ jobs:
             fi
           done
           auval -v aufx Gstf Gest
+          for f in "$root"/AU/*.component "$root"/Standalone/*.app "$root"/VST3/*.vst3; do
+            lipo -info "$f/Contents/MacOS/Gestalt"
+          done
           ditto -c -k --keepParent "$root/Standalone/Gestalt.app" Gestalt-App.zip
           ditto -c -k --keepParent "$root/AU/Gestalt.component" Gestalt-AU.zip
           ditto -c -k --keepParent "$root/VST3/Gestalt.vst3" Gestalt-VST3.zip
-      - if: runner.os == 'macOS'
-        uses: actions/upload-artifact@v6
+      - uses: actions/upload-artifact@v6
         with:
-          name: Gestalt-Mac-universal
+          name: Gestalt-Mac-universal-IntelHost
           path: |
             Gestalt-*.zip
             Gestalt.html
