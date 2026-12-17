@@ -14,11 +14,23 @@ int main(int argc, char** argv)
     juce::String error;
     auto effect = format.createInstanceFromDescription(*types[0], 48000., 128, error);
     if (!effect) { std::cerr << error; return 3; }
-    if (effect->getParameters().size() < 32) return 4;
+    if (effect->getParameters().size() < 34) return 4;
+    juce::AudioProcessorParameter* trem=nullptr;
+    juce::AudioProcessorParameter* slice=nullptr;
+    for(auto* p:effect->getParameters()){
+        if(p->getName(64)=="Tremolo Sync")trem=p;
+        if(p->getName(64)=="Stutter Sync")slice=p;
+    }
+    if(!trem||!slice||trem->getValue()!=0||slice->getValue()!=0)return 8;
+    trem->setValueNotifyingHost(.4f);
+    slice->setValueNotifyingHost(.8f);
     juce::MemoryBlock state;
     effect->getStateInformation(state);
     if (state.isEmpty()) return 5;
+    trem->setValueNotifyingHost(0);
+    slice->setValueNotifyingHost(0);
     effect->setStateInformation(state.getData(), int(state.getSize()));
+    if(std::abs(trem->getValue()-.4f)>.001f||std::abs(slice->getValue()-.8f)>.001f)return 9;
     std::cout << "VST3 host loaded " << effect->getName() << " / "
               << effect->getParameters().size() << " parameters / " << state.getSize() << " bytes of state\n";
     for (int block : {64,128,512})

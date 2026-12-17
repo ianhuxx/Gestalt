@@ -38,6 +38,10 @@ const Take = (() => {
         const out = [], seen = [];
         for (const [t, ...vals] of frames)
             Motion.send(rows, vals.map((v, i) => Motion.active(rows, i) ? v : null), seen, channel, b => out.push([t, ...b]));
+        if(frames.length){
+            const [t,...last]=frames[frames.length-1];
+            for(const event of Motion.releaseEvents(rows,last,channel))out.push([t,...event]);
+        }
         return out;
     }
     return { read, draw, valid, events };

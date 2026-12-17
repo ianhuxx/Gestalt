@@ -19,6 +19,12 @@ const Settings = (() => {
         if (!destinations.has(2))
             knobs[2] = 0;
         if(name==='Afterglow')knobs[0]=.32;
+        if(name.startsWith('Tremolo ·')){
+            const chop=name.endsWith('Chop');
+            knobs[1]=chop?.96:.72;
+            knobs[5]=((chop?7:3.5)-.5)/11.5;
+            knobs[9]=chop?.98:.1;
+        }
         const ms = name === 'Slow Orbit' ? 165 : name === 'Pinch Gate' ? 20 : 55;
         return { format: fmt, name, rows, knobs, ms, channel: 0, fxOn: Array(8).fill(true) };
     }

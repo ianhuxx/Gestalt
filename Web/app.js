@@ -20,11 +20,35 @@ $('modal').addEventListener('click', e => { if (e.target === $('modal')) {
     if (e.clientX < b.left || e.clientX > b.right || e.clientY < b.top || e.clientY > b.bottom)
         e.target.close();
 } });
+const pickup=new LiveControl.Pickup();
+function endMomentary(){
+    // Flush the previous routing before a preset, mute or port change.
+    fullRack=null;
+    const timestamp=clock();
+    for(const event of LiveControl.released(lastRows,values,lastChannel)){
+        if(port)try{port.send(event)}catch{ /* Device removed. */ }
+        if(recording)recording.events.push([timestamp-recording.start,...event]);
+    }
+    for(let i=0;i<lastRows.length;i++){
+        const r=lastRows[i];
+        if(r.mode!=='switch')continue;
+        if(r.d<Motion.external&&values[i]!=null)knobs[r.d]=current[r.d]=r.lo;
+        if(switchStates[i])switchStates[i].down=false;
+        if(i<values.length)values[i]=null;
+    }
+    if(audio.playing)audio.set(current,fxOn);
+    lastRows=[];
+    pickup.reset();
+    manualUntil.fill(0);
+    sent=[];
+}
+let lastRows=[],lastChannel=0;
 function setHold(next) {
     if (held === next)
         return;
     if (next && transport !== 'idle')
         finishTake();
+    if(next)endMomentary();
     held = next;
     if (mode === 'video') {
         if (held)

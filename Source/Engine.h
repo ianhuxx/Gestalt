@@ -13,6 +13,12 @@ inline constexpr Params initial {
     0.f,.36f,.75f,0.f,.52f,.41f,0.f,.46f,.2f,0.f,.56f,.85f,
     1.f,1.f,1.f,1.f,1.f,1.f,1.f,1.f
 };
+// Quarter-note multiples. Index zero keeps the original free-running parameters.
+inline constexpr float divisions[]{0.f, 1.f, .5f, 1.f/3.f, .25f, .125f};
+inline float beatSeconds(float bpm,int division) noexcept {
+    if(division<=0||division>=6||!std::isfinite(bpm)||bpm<20||bpm>400)return 0;
+    return 60.f*divisions[division]/bpm;
+}
 inline constexpr float pi=3.14159265358979323846f;
 
 class Engine {
@@ -118,7 +124,10 @@ public:
         constexpr float times[]{.0233f,.0297f,.0313f,.0371f,.0411f,.0437f,.0479f,.0531f};
         for(int i=0;i<8;++i)room[(size_t)i].init(sr,times[i]);
     }
-    void render(float* left,float* right,int n,const Params& p) noexcept {
+    void render(float* left,float* right,int n,const Params& p,float bpm=120,
+                int pulseDivision=0,int sliceDivision=0) noexcept {
+        const float beat=beatSeconds(bpm,pulseDivision),sliceTime=beatSeconds(bpm,sliceDivision);
+        const float hz=beat>0?1.f/beat:0.f;
         for(int i=0;i<n;++i){
             auto& s=smooth;
             for(size_t j=0;j<p.size();++j){
@@ -135,7 +144,8 @@ public:
             if(mix<.008f)repeating=false;
             if(mix>.025f&&!repeating){
                 repeating=firstPass=true;
-                length=size_t(std::round(.03f*sr*std::pow(20.f,s[22])));
+                const float seconds=sliceTime>0?std::clamp(sliceTime,.03f,1.f):.03f*std::pow(20.f,s[22]);
+                length=size_t(std::round(seconds*sr));
                 position=0;
                 anchor=(head+capacity-length)%capacity;
             }
@@ -177,7 +187,7 @@ public:
             left[i]=right?l:.5f*(l+r);
             if(right)right[i]=r;
             phase+=2*pi*(.05f+3.95f*smooth[6])/sr;
-            trem+=2*pi*(.5f+11.5f*smooth[5])/sr;
+            trem+=2*pi*(hz>0?hz:.5f+11.5f*smooth[5])/sr;
             if(phase>=2*pi)phase-=2*pi;
             if(trem>=2*pi)trem-=2*pi;
         }

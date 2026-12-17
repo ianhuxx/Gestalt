@@ -3,8 +3,11 @@
 #include <BinaryData.h>
 #include <array>
 #include <mutex>
+#include <atomic>
+#include <memory>
 #include <charconv>
 #include <string_view>
+#include <string>
 namespace gestalt {
 using std::size_t;
 struct Frame {
@@ -29,11 +32,64 @@ inline bool parseMotion(std::string_view input,Frame& out){
 }
 // A small, single-purpose loopback endpoint. Only created by the editor button.
 // The audio thread never calls this object. A separate instance has a separate token.
+// Each processor owns one profile. No browser ports, credentials or live
+// control flags are part of the persisted routing snapshot.
+struct ControllerState {
+    mutable std::mutex lock;
+    juce::String profile;
+    std::atomic<bool> changed{false};
+    juce::String read() const {
+        const std::lock_guard<std::mutex> hold(lock);
+        return profile;
+    }
+    void write(const juce::String& data,bool notify=true){
+        const std::lock_guard<std::mutex> hold(lock);
+        if(profile!=data){profile=data;changed.store(notify);}
+    }
+};
 class Bridge final : private juce::Thread {
     juce::StreamingSocket server;
     juce::String host,path;
     std::mutex guard;
     Frame recent;
+    std::shared_ptr<ControllerState> settings;
+    std::array<int,32> controls{};
+    bool profileRequest(juce::StreamingSocket& socket,const juce::String& first,
+                        const juce::String& lower,const char* bytes,int n){
+        juce::String result;
+        const auto endpoint=path+"profile";
+        if(first=="GET "+endpoint+" HTTP/1.1"){
+            result=settings->read();
+        }else if(first=="GET "+path+"rack HTTP/1.1"){
+            const std::lock_guard<std::mutex> hold(guard);
+            for(auto value:controls){if(result.isNotEmpty())result<<",";result<<value;}
+        }else if(first=="POST "+endpoint+" HTTP/1.1" && lower.contains("\r\norigin: http://"+host+"\r\n")){
+            // Percent-encoded JSON stays ASCII across HTTP, JS and JUCE XML.
+            const int count=lower.fromFirstOccurrenceOf("\r\ncontent-length: ",false,false)
+                .upToFirstOccurrenceOf("\r\n",false,false).getIntValue();
+            if(count<1||count>32768)return false;
+            const auto raw=std::string_view(bytes,size_t(n));
+            const auto off=raw.find("\r\n\r\n");
+            if(off==std::string_view::npos)return false;
+            std::string body(raw.substr(off+4));
+            const auto start=juce::Time::getMillisecondCounterHiRes();
+            while(int(body.size())<count && !threadShouldExit()){
+                if(juce::Time::getMillisecondCounterHiRes()-start>250||socket.waitUntilReady(true,80)!=1)return false;
+                char buf[4096];
+                const int read=socket.read(buf,std::min(4096,count-int(body.size())),false);
+                if(read<=0)return false;
+                body.append(buf,size_t(read));
+            }
+            if(int(body.size())!=count || body.compare(0,3,"%7B")!=0)return false;
+            for(char c:body)if(c<33||c>126)return false;
+            settings->write(juce::String::fromUTF8(body.c_str(),count));
+            result="ok";
+        }else return false;
+        juce::String header="HTTP/1.1 200 OK\r\nContent-Type: text/plain; charset=utf-8\r\nCache-Control: no-store\r\nConnection: close\r\nX-Content-Type-Options: nosniff\r\nContent-Length: ";
+        header<<int(result.getNumBytesAsUTF8())<<"\r\n\r\n"<<result;
+        writeBytes(socket,header.toRawUTF8(),int(header.getNumBytesAsUTF8()));
+        return true;
+    }
     static bool writeBytes(juce::StreamingSocket& socket, const char* p, int size){
         while(size>0){
             if(socket.waitUntilReady(false,150)!=1)return false;
@@ -43,7 +99,7 @@ class Bridge final : private juce::Thread {
         }
         return true;
     }
-    bool serve(juce::StreamingSocket& socket){
+    bool serve(juce::StreamingSocket& socket,int sequence){
         char bytes[8193]{};int n=0;
         const auto start=juce::Time::getMillisecondCounterHiRes();
         while(!threadShouldExit()&&n<8192&&juce::Time::getMillisecondCounterHiRes()-start<360){
@@ -62,6 +118,7 @@ class Bridge final : private juce::Thread {
         if(!lower.contains("\r\nhost: "+host+"\r\n"))return false;
         const auto first=req.upToFirstOccurrenceOf("\r\n",false,false);
         const bool page=first=="GET "+path+"index.html HTTP/1.1";
+        if(!page && !first.startsWith("POST "+path+"motion?") && profileRequest(socket,first,lower,bytes,n))return false;
         bool ok=false;
         const auto prefix="POST "+path+"motion?";
         if(first.startsWith(prefix)&&first.endsWith(" HTTP/1.1")&&lower.contains("\r\norigin: http://"+host+"\r\n")){
@@ -73,7 +130,8 @@ class Bridge final : private juce::Thread {
             }
         }
         juce::String header=page?"HTTP/1.1 200 OK":ok?"HTTP/1.1 204 No Content":"HTTP/1.1 404 Not Found";
-        const bool reuse=ok&&!lower.contains("\r\nconnection: close");
+        // Let configuration and live traffic share the listener without starvation.
+        const bool reuse=ok&&sequence<5&&!lower.contains("\r\nconnection: close");
         header+=(reuse?"\r\nConnection: keep-alive":"\r\nConnection: close");
         header+="\r\nCache-Control: no-store\r\nReferrer-Policy: no-referrer\r\nX-Frame-Options: DENY\r\nX-Content-Type-Options: nosniff\r\n";
         if(page) header+="Content-Type: text/html; charset=utf-8\r\nContent-Length: "+juce::String(BinaryData::Gestalt_htmlSize)+"\r\n";
@@ -86,12 +144,17 @@ class Bridge final : private juce::Thread {
     void run() override {
         while(!threadShouldExit()){
             std::unique_ptr<juce::StreamingSocket> client(server.waitForNextConnection());
-            if(client){while(!threadShouldExit()&&serve(*client)){}}
+            if(client){int sequence=0;while(!threadShouldExit()&&serve(*client,sequence++)){}}
             else if(!threadShouldExit())wait(40);
         }
     }
 public:
-    Bridge():Thread("Gestalt local motion"){}
+    explicit Bridge(std::shared_ptr<ControllerState> s=std::make_shared<ControllerState>())
+        :Thread("Gestalt local motion"),settings(std::move(s)){}
+    void publish(const std::array<float,32>& v){
+        const std::lock_guard<std::mutex> hold(guard);
+        for(size_t i=0;i<32;++i)controls[i]=juce::roundToInt(10000.f*v[i]);
+    }
     ~Bridge() override {signalThreadShouldExit();server.close();stopThread(2000);}
     juce::String open(){
         if(!isThreadRunning()){

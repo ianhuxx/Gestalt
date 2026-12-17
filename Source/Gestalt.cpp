@@ -63,7 +63,18 @@ class Editor final : public AudioProcessorEditor,private Timer {
     std::array<TextButton,8> gates,tabs;
     std::array<std::unique_ptr<State::SliderAttachment>,11> sa;
     std::array<std::unique_ptr<State::ButtonAttachment>,8> ba;
+    ComboBox pulseGrid,sliceGrid;
+    std::unique_ptr<State::ComboBoxAttachment> pulseBinding,sliceBinding;
+    float lastBpm=0;
+    int lastPulse=-1,lastSlice=-1;
     int selected=3;
+    String readout(int i,float value) const {
+        if(i==5||i==22){
+            const auto seconds=beatSeconds(proc.bpm(),proc.syncMode(i==22));
+            if(seconds>0)return i==5?String(1.f/seconds,2)+" Hz":String(std::clamp(seconds,.03f,1.f)*1000,1)+" ms";
+        }
+        return display(i,value);
+    }
     int indexFor(size_t slot) const {
         return slot<8?parameter[order[slot]][0]:parameter[selected][slot-8];
     }
@@ -79,6 +90,7 @@ class Editor final : public AudioProcessorEditor,private Timer {
     }
     void showModule(int module){
         selected=module;
+        pulseGrid.setVisible(module==1);sliceGrid.setVisible(module==7);
         for(size_t j=0;j<8;++j)tabs[j].setToggleState(order[j]==selected,dontSendNotification);
         for(size_t j=8;j<11;++j)attach(j);
         repaint();
@@ -98,7 +110,8 @@ class Editor final : public AudioProcessorEditor,private Timer {
             switch(selected){
                 case 0:y=a*std::exp(-13.816f*x/(.5f+4.5f*b))*(.7f+.3f*std::sin(x*(78+c*167)));break;
                 case 1:{
-                    const float w=std::sin(tau*x*(.5f+11.5f*b));
+                    const auto unit=beatSeconds(proc.bpm(),proc.syncMode(false));
+                    const float w=std::sin(tau*x*(unit>0?1.f/unit:.5f+11.5f*b));
                     y=1.f-a*(.5f+.5f*(w+c*(std::tanh(6*w)-w)));break;
                 }
                 case 2:y=.5f+.44f*a*std::sin(6*(.5f+.5f*std::sin(tau*x*(.05f+3.95f*b)))+x*14)*(1-.6f*c);break;
@@ -115,7 +128,8 @@ class Editor final : public AudioProcessorEditor,private Timer {
                 }
                 case 6:y=.5f+a*(.045f+.43f*b)*std::sin(tau*x*(.08f+2.92f*c));break;
                 default:{
-                    const float u=std::fmod(x/(.03f*std::pow(20.f,b)),1.f);
+                    const auto unit=beatSeconds(proc.bpm(),proc.syncMode(true));
+                    const float u=std::fmod(x/(unit>0?std::clamp(unit,.03f,1.f):.03f*std::pow(20.f,b)),1.f);
                     y=.12f+.76f*a*(u<.1f+.9f*c?std::min(1.f,u*40):0.f);break;
                 }
             }
@@ -132,7 +146,14 @@ class Editor final : public AudioProcessorEditor,private Timer {
         auto v=proc.values();
         bool drive=false;
         for(int i=0;i<32;++i)drive|=proc.controlled(i);
-        for(size_t i=0;i<11;++i)dials[i].setEnabled(!proc.controlled(indexFor(i)));
+        const int pulse=proc.syncMode(false),slice=proc.syncMode(true);
+        for(size_t i=0;i<11;++i){
+            const int id=indexFor(i);
+            dials[i].setEnabled(!proc.controlled(id)&&!(id==5&&pulse)&&!(id==22&&slice));
+        }
+        if(lastBpm!=proc.bpm()||lastPulse!=pulse||lastSlice!=slice){
+            lastBpm=proc.bpm();lastPulse=pulse;lastSlice=slice;repaint();
+        }
         for(size_t i=0;i<8;++i)gates[i].setEnabled(!proc.controlled(24+order[i]));
         if(f.live()!=fresh||f.values!=frame.values||last!=v||drive!=driven){
             frame=f;fresh=f.live();last=v;driven=drive;repaint();
@@ -169,6 +190,15 @@ public:
             tab.setColour(TextButton::buttonOnColourId,accent[m]);
             tab.onClick=[this,m]{showModule(m);};
         }
+        for(auto* menu:{&pulseGrid,&sliceGrid}){
+            addChildComponent(*menu);
+            menu->addItemList(StringArray{"Free","1/4","1/8","1/8 T","1/16","1/32"},1);
+            menu->setColour(ComboBox::backgroundColourId,Colour(0xff121416));
+            menu->setColour(ComboBox::textColourId,orange);
+        }
+        pulseGrid.setName("Tremolo Sync");sliceGrid.setName("Stutter Sync");
+        pulseBinding=std::make_unique<State::ComboBoxAttachment>(p.state,"tremDivision",pulseGrid);
+        sliceBinding=std::make_unique<State::ComboBoxAttachment>(p.state,"sliceDivision",sliceGrid);
         showModule(3);
         setResizable(true,true);
         if(auto* limits=getConstrainer())limits->setFixedAspectRatio(920.0/574.0);
@@ -179,6 +209,7 @@ public:
     void resized() override {
         const auto scaling=AffineTransform::scale(float(getWidth())/920.f,float(getHeight())/574.f);
         for(auto* child:getChildren())if(dynamic_cast<Slider*>(child)||dynamic_cast<TextButton*>(child))child->setTransform(scaling);
+        for(auto* menu:{&pulseGrid,&sliceGrid}){menu->setTransform(scaling);menu->setBounds(175,318,103,26);}
         launch.setBounds(734,16,165,32);stop.setBounds(624,16,96,32);
         for(int i=0;i<8;++i){
             const int x=20+110*i;
@@ -225,11 +256,14 @@ public:
         label("S I G N A L    /    F X",45,195,225,20,12,accent[selected]);
         label(title[selected],43,216,232,46,40);
         diagram(g,v);
-        label(selected==7?"Release to capture again":"Double-click a dial to reset",45,319,243,22,14,quiet);
+        if(selected==7||selected==1){
+            const int mode=proc.syncMode(selected==7);
+            label(mode?String(proc.bpm(),1)+" BPM":"Tempo sync",45,319,125,24,14,quiet);
+        }else label("Double-click a dial to reset",45,319,243,22,14,quiet);
         for(int j=0;j<3;++j){
             const int i=parameter[selected][j],x=300+194*j;
             label(names[i],x,194,194,23,16,paper,Justification::centred);
-            label(display(i,v[size_t(i)]),x,321,194,25,18,accent[selected],Justification::centred);
+            label(readout(i,v[size_t(i)]),x,321,194,25,18,accent[selected],Justification::centred);
         }
         for(int j=0;j<8;++j){
             const int i=indexFor(size_t(j)),x=20+j*110;

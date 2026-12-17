@@ -20,7 +20,7 @@ $('perform').onclick=()=>switchPage('perform');
 $('sounds').onclick=()=>switchPage('sounds');
 function manual(i,v){
     const lane=rows.find(r=>r.enabled&&r.d===i);
-    if(lane){lane.enabled=lane.solo=false;renderRows();notice('Manual · '+targets[i])}
+    if(lane){endMomentary();lane.enabled=lane.solo=false;values=[];renderRows();notice('Manual · '+targets[i])}
     knobs[i]=current[i]=clip(v);
     manualUntil[i]=clock()+250;paintRack();save();
 }

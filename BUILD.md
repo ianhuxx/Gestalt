@@ -1,10 +1,10 @@
-# Build Gestalt 0.6
+# Build Gestalt 0.7
 
 ## Use a packaged build
 
 See the [installation table](README.md#get-a-build) for each host format. Keep the Windows VST3 directory intact. The outer Mac artifact contains three separate zip files to preserve the bundles and executable permissions. Extract the one(s) you need using Archive Utility. Use one format per track. Installing a plug-in does not install the standalone app.
 
-GitHub Actions archives expire. Download the build you want to keep or check out its commit and rebuild. The Mac archive is staged before the two separate AU checks. Check the job results before relying on the AU in a session. The repository tracks the source, tests and packaging workflow. Generated HTML and native bundles stay outside Git.
+GitHub Actions archives expire. Download the build you want to keep or check out its commit and rebuild. The Mac archive is uploaded after the Apple silicon AU checks. The Intel job runs separately. Check the job results before relying on the AU in a session. The repository tracks the source, tests and packaging workflow. Generated HTML and native bundles stay outside Git.
 
 ## Native build
 
@@ -51,5 +51,5 @@ Use recent desktop Chrome or Edge for Web MIDI, camera access, WebCodecs and wor
 ## Development and distribution
 
 - Edit the source in `Web/` and `Source/`. Avoid editing generated `Gestalt.html`. After changing DSP parameters, compare the UI display scale and DSP scale, and preserve automation IDs and version hints for existing sessions.
-- Run the [test plan](TESTS.md). A code push to main starts the Windows and Mac jobs. Markdown-only changes skip the build. A manual run is available under Actions.
+- Run the [test plan](TESTS.md). A code push to main starts the Windows and both Mac jobs. Markdown-only changes skip the build. A manual run is available under Actions.
 - These are unsigned Windows and ad hoc signed Mac development builds. A public production release needs distribution signing, Mac notarization, licensing review for dependencies and physical DAW testing. Do not disable OS security checks for a development build.

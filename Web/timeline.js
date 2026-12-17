@@ -84,6 +84,7 @@ function controls() {
 }
 function finishTake() {
     const wasReading = transport === 'read';
+    if(wasReading)endMomentary();
     review.pause();
     if (transport === 'write' && recorder && recorder.withTake)
         endMovie();
@@ -207,6 +208,7 @@ $('takeFile').onchange = async (e) => {
             return;
         setReview(null);
         setHold(true);
+        endMomentary();
         rows = Settings.cleanRows(json.rows);
         channel = json.channel;
         framesCC = json.frames;

@@ -14,7 +14,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-2022, macos-15-intel]
+        os: [windows-2022, macos-15-intel, macos-15]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     steps:
@@ -25,6 +25,7 @@ jobs:
       - name: Controller checks
         run: |
           python BuildTools/assemble.py
+          node Tests/live.test.cjs
           node Tests/rack.test.cjs
           node Tests/display.test.cjs
           node Tests/proof.test.cjs
@@ -42,7 +43,7 @@ jobs:
           $root = 'build-win/Gestalt_artefacts/Release'
           New-Item -ItemType Directory -Path dist
           Copy-Item "$root/VST3/Gestalt.vst3" dist -Recurse
-          Copy-Item "$root/Standalone/Gestalt.exe", 'Gestalt.html', 'README.md', 'BUILD.md', 'DESIGN.md', 'TESTS.md' dist
+          Copy-Item "$root/Standalone/Gestalt.exe", 'Gestalt.html', 'README.md', 'BUILD.md', 'DESIGN.md', 'TESTS.md', 'ROADMAP.md', 'VALIDATION.md' dist
       - if: runner.os == 'Windows'
         uses: actions/upload-artifact@v6
         with:
@@ -61,19 +62,6 @@ jobs:
           ditto -c -k --keepParent "$root/Standalone/Gestalt.app" Gestalt-App.zip
           ditto -c -k --keepParent "$root/AU/Gestalt.component" Gestalt-AU.zip
           ditto -c -k --keepParent "$root/VST3/Gestalt.vst3" Gestalt-VST3.zip
-      - if: runner.os == 'macOS'
-        uses: actions/upload-artifact@v6
-        with:
-          name: Gestalt-Mac-universal
-          path: |
-            Gestalt-*.zip
-            Gestalt.html
-            README.md
-            BUILD.md
-            DESIGN.md
-            TESTS.md
-          if-no-files-found: error
-
       - if: runner.os == 'macOS'
         name: Render audio directly through the AU bundle
         run: |
@@ -97,3 +85,17 @@ jobs:
             fi
           done
           auval -v aufx Gstf Gest
+      - if: matrix.os == 'macos-15'
+        uses: actions/upload-artifact@v6
+        with:
+          name: Gestalt-Mac-universal
+          path: |
+            Gestalt-*.zip
+            Gestalt.html
+            README.md
+            BUILD.md
+            DESIGN.md
+            TESTS.md
+            ROADMAP.md
+            VALIDATION.md
+          if-no-files-found: error

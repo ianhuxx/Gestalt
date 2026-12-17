@@ -1,4 +1,4 @@
-# Test plan for Gestalt 0.6
+# Test plan for Gestalt 0.7
 
 ## Fast checks
 
@@ -7,6 +7,7 @@ From the repository root, use a current Node.js and Python 3.
 ```sh
 python BuildTools/assemble.py
 node Tests/core.test.cjs
+node Tests/live.test.cjs
 node Tests/studio.test.cjs
 node Tests/rack.test.cjs
 node Tests/display.test.cjs

@@ -13,6 +13,7 @@ function connect(output) {
         notice('Use separate MIDI buses for input and output.');
         return false;
     }
+    if(port!==output&&port)endMomentary();
     port = output;
     sent = [];
     updateConnectionLamp();
@@ -127,7 +128,7 @@ function openMidi() {
         conflict(); };
     $('midisrc').onchange = e => { if (access && !setInput(access.inputs.get(e.target.value) || null))
         conflict(); };
-    $('chan').onchange = e => { channel = +e.target.value; midiInputValues.fill(null); sent = []; save(); };
+    $('chan').onchange = e => { endMomentary(); channel = +e.target.value; midiInputValues.fill(null); sent = []; save(); };
     if (oscAvailable)
         fetch('/session', { cache: 'no-store' }).then(r => r.json()).then(config => {
             if (!$('oscMsg') || !/^\/osc\/[a-f0-9]{32}$/.test(config.path))

@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.22)
-project(Gestalt VERSION 0.6.0 LANGUAGES C CXX)
+project(Gestalt VERSION 0.7.0 LANGUAGES C CXX)
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 option(ENGINE_ONLY "Build just the DSP test without any downloads" OFF)

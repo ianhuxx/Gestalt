@@ -1,6 +1,8 @@
 'use strict';
 $('rec').onclick = () => {
     if (recording) {
+        for(const bytes of LiveControl.released(lastRows,values,lastChannel))
+            recording.events.push([clock()-recording.start,...bytes]);
         const { events, start } = recording;
         recording = null;
         if (events.length) {
@@ -65,6 +67,7 @@ $('quality').onclick = () => {
     notice(['Eco · 15 fps, simplified display', 'Live · 20 fps, balanced tracking', 'Fine · 30 fps, higher load'][speedMode]);
 };
 function stopCamera(next = 'idle') {
+    endMomentary();
     if (transport === 'write' && (mode === 'live' || mode === 'video'))
         finishTake();
     if (recorder)
@@ -203,8 +206,18 @@ function capture({ result, aspect, time, id }) {
 const field = $('stage');
 $('startLive').onclick = () => startCamera();
 $('openLocal').onclick = () => chooseVideo(false);
-$('link').hidden = !native;
-$('link').onclick = () => { armed = !armed; if (armed && typeof manualUntil !== "undefined") manualUntil.fill(clock()+250); $('link').classList.toggle('active', armed); $('link').textContent = armed ? 'Unlink FX' : 'Link FX'; notice(armed ? 'Live controls → DAW' : 'Released DAW controls'); };
+$('hearPulse').onclick=async()=>{
+    if(armed||transport!=='idle'){notice('Unlink FX and stop playback before the synth demo');return}
+    choose(presets.findIndex(([name])=>name==='Tremolo · Pulse'));
+    if(held)setHold(false);
+    try{
+        if(!audio.playing){await audio.play(loaded);playButton()}
+        audio.set(current,fxOn);
+        notice('Pulse · Open right hand for depth, twist for speed',6000);
+        selectedFX=1;
+        switchPage('sounds');
+    }catch{notice('Press Play synth to hear Tremolo')}
+};
 let lastGood = 0;
 async function bridge(now, mapped) {
     if (!native || pending || now - packetTime < (armed && !held ? 28 : 185))
@@ -212,21 +225,33 @@ async function bridge(now, mapped) {
     pending = true;
     packetTime = now;
     const sending = armed && !held;
-    const active = current.map((v, i) => sending && (mapped[i] != null || now < manualUntil[i]) ? Math.round(10000 * v) : -1);
-    const flags = fxOn.map((x, i) => sending && now < manualUntil[i + Motion.external] ? +x : -1);
+    const rack=sending?fullRack:null;
+    const active=current.map((v,i)=>{
+        if(rack)return Math.round(10000*rack.knobs[i]);
+        const owns=sending&&pickup.accepts(i,mapped[i],transport==='read'||i===21||
+            (mapped[i]!=null&&rows.some(r=>r.d===i&&r.mode!=='continuous')));
+        return sending&&(owns||now<manualUntil[i])?Math.round(10000*v):-1;
+    });
+    const flags=fxOn.map((x,i)=>rack?+rack.fxOn[i]:sending&&now<manualUntil[i+Motion.external]?+x:-1);
     const metrics = [0, 5, 6, 1, 2].map(i => data.f[i] == null ? -1 : Math.round(data.f[i] * 10000));
     try {
         const res = await fetch('motion?' + [...active, ...flags, ...metrics].join(','), { method: 'POST', cache: 'no-store', signal: AbortSignal.timeout(800) });
         if (!res.ok)
             throw Error();
         lastGood = clock();
+        if(rack&&rack===fullRack){
+            if(!rack.until)rack.until=lastGood+175;
+            if(lastGood>=rack.until){
+                fullRack=null;pickup.reset();manualUntil.fill(0);
+                if(rack.restore)Instance.setArmed(false);
+                notice(rack.restore?'Previous rack restored · Unlinked':'Rack applied · Move a lane to take control');
+            }
+        }
     }
     catch {
         if (clock() - lastGood > 1400) {
+            if(armed)Instance.setArmed(false);
             notice('Plug-in disconnected · Reopen from DAW', 3000);
-            armed = false;
-            $('link').classList.remove('active');
-            $('link').textContent = 'Link FX';
         }
     }
     finally {
@@ -310,6 +335,7 @@ function loop(now) {
             }
         }
         values = timelineTick(now, out.values);
+        lastRows=rows;lastChannel=channel;
         if (transport === 'read')
             values = values.map((v, i) => Motion.active(rows, i) ? v : null);
         values.forEach((v, i) => { const dest = rows[i].d; if (v != null && drag !== dest && dest < Motion.external)
@@ -350,9 +376,10 @@ function loop(now) {
         lastInfo = now;
     }
 }
-window.addEventListener('pagehide', () => { scheduler?.terminate(); clearInterval(clockId); endMovie(); stopCamera(); audio.stop(); tracker?.close(); tracker = null; save(); });
+window.addEventListener('pagehide', () => { if(armed)Instance.setArmed(false); scheduler?.terminate(); clearInterval(clockId); endMovie(); stopCamera(); audio.stop(); tracker?.close(); tracker = null; save(); });
 window.addEventListener('pageshow', e => { if (e.persisted)
     setClock(); });
+void Instance.start();
 setClock();
 loop(clock());
 requestAnimationFrame(displayTick);

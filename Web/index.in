@@ -26,11 +26,11 @@
   <input type="file" id="presetFile" accept=".json" hidden>
   <div class="actions"><button id="midi"><i></i>Connect</button><button id="vid">Video</button><button id="help" aria-label="Quick guide">?</button></div>
 </header>
-<nav><button id="perform" class="sel">Perform</button><button id="sounds">Effects</button><button id="auto">Automation</button><span class="spacer"></span><button id="link" hidden>Link FX</button><button id="setup">Calibrate</button><button id="cam" class="hot"><svg width="17" height="16" viewBox="0 0 18 16"><rect x="1" y="3" width="11" height="10" rx="2"/><path d="M12 6 17 3V13L12 10Z"/></svg>Start camera</button></nav>
+<nav><button id="perform" class="sel">Perform</button><button id="sounds">Effects</button><button id="auto">Automation</button><span class="spacer"></span><button id="rackPush" hidden>Rack…</button><button id="link" hidden title="Send only lanes you move to this instance">Link FX</button><button id="setup">Calibrate</button><button id="cam" class="hot"><svg width="17" height="16" viewBox="0 0 18 16"><rect x="1" y="3" width="11" height="10" rx="2"/><path d="M12 6 17 3V13L12 10Z"/></svg>Start camera</button></nav>
 <div class="upper">
 <section class="scope">
  <div class="cap"><span class="label"><i id="signal"></i><span id="mode">IDLE</span></span><span id="count">00 HANDS</span><div class="spacer"></div><select id="look" aria-label="Video overlay"><option value="prism">Prism</option><option value="halo">Halo</option><option value="sonar">Radar</option><option value="wire">Contour</option><option value="score">Staff</option><option value="chrome">Chrome</option><option value="ink">Ink</option><option value="clean">Clean</option></select><button id="hold" title="Suspend motion output (space)">Ⅱ &nbsp; HOLD</button><button id="quality" title="Cycle tracking speed and display detail">Live 20</button><button id="full" title="Expand tracking view" aria-label="Expand tracking view">⛶</button></div>
- <div class="field"><video muted playsinline hidden></video><canvas id="stage" aria-label="Your live video and tracking overlays"></canvas><div id="welcome"><div><button id="startLive">Use camera</button><button id="openLocal">Open video</button></div></div><div id="instr"></div></div>
+ <div class="field"><video muted playsinline hidden></video><canvas id="stage" aria-label="Your live video and tracking overlays"></canvas><div id="welcome"><div><button id="hearPulse">Try Tremolo</button><button id="startLive">Use camera</button><button id="openLocal">Open video</button></div></div><div id="instr"></div></div>
  <div class="reads" id="reads"></div>
 </section>
 <section id="sound" hidden></section>
@@ -51,7 +51,7 @@
  <button id="play" class="play"><span>▶</span> Play synth</button><button id="load" title="Loop a local audio file">＋ Audio file</button><input id="audiofile" type="file" accept="audio/*" hidden>
  <button id="rec" title="Save gesture performance as a MIDI CC file"><i></i>Record MIDI</button>
  <input type="file" id="vidfile" accept="video/*" hidden>
- <div class="spacer"></div><span id="status" role="status">Camera off</span><small class="rev">G / 06</small>
+ <div class="spacer"></div><span id="status" role="status">Camera off</span><small class="rev">G / 07</small>
 </footer>
 </main>
 <dialog id="modal"><div class="cap"><h2 id="heading"></h2><button id="close" aria-label="Close">×</button></div><div id="body"></div></dialog>

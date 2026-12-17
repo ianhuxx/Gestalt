@@ -134,7 +134,9 @@ const Motion = (() => {
         ['Resonant Hands',[[1,3,.1,.96],[2,7,.07,.82],[5,11,0,1],[0,0,0,.5]]],
         ['Afterglow',[[0,15,.06,.52],[6,17,.16,.87],[1,8,.12,.9],[2,0,.08,.68],[7,18,.06,.52]]],
         ['Velvet Fold',[[3,12,0,.84],[6,13,0,.7],[12,14,.32,.92],[0,18,.08,.45],[1,20,.02,.6]]],
-        ['Studio One · Global',[[2,external,.05,.84],[6,external,.12,.8],[0,external,0,.75],[9,external,0,1,1,'switch'],[10,external,0,1,1,'toggle'],[11,external,0,1]]]
+        ['Studio One · Global',[[2,external,.05,.84],[6,external,.12,.8],[0,external,0,.75],[9,external,0,1,1,'switch'],[10,external,0,1,1,'toggle'],[11,external,0,1]]],
+        ['Tremolo · Pulse',[[2,1,0,.96],[6,5,.065,.68],[1,9,0,1]]],
+        ['Tremolo · Chop',[[2,1,.16,1],[12,5,.13,.93],[6,9,.55,1]]]
     );
     function scene(index) {
         return Array.from({ length: 6 }, (_, lane) => {
@@ -183,6 +185,14 @@ const Motion = (() => {
             }
         });
     }
+    function releaseEvents(rows,values,channel){
+        const events=[];
+        rows.forEach((r,i)=>{
+            if(r.mode==='switch'&&r.midi&&values[i]!=null&&Math.abs(values[i]-r.lo)>.0001)
+                events.push([176|Motion.rCh(r,channel),r.cc,Math.round(r.lo*127)]);
+        });
+        return events;
+    }
     function midi(events, duration, tempo = 120) {
         const ppqn = 480, us = Math.round(60000000 / tempo), t = ms => Math.round(ms * 1000 * ppqn / us);
         function vlq(x) { let a = [x & 127]; while ((x >>>= 7) > 0)
@@ -201,7 +211,7 @@ const Motion = (() => {
         result.set(bytes, 22);
         return result;
     }
-    return { modules,order,indices,labels,initial,moduleFor,format,external,sampleEndpoint,normalOpen,rCh,clip, lerp, sources, targets, active, dist, measure, features, assign, smooth, scene, presets, map, send, midi };
+    return { modules,order,indices,labels,initial,moduleFor,format,external,sampleEndpoint,normalOpen,rCh,clip, lerp, sources, targets, active, dist, measure, features, assign, smooth, scene, presets, map, send, releaseEvents, midi };
 })();
 if (typeof module !== 'undefined')
     module.exports = Motion;

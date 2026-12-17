@@ -1,4 +1,4 @@
-# Gestalt 0.6
+# Gestalt 0.7
 
 [![Build and test Gestalt](https://github.com/ianhuxx/Gestalt/actions/workflows/build.yml/badge.svg)](https://github.com/ianhuxx/Gestalt/actions/workflows/build.yml)
 
@@ -6,7 +6,13 @@ Close your right hand to darken a guitar loop. Open it to bring the highs back. 
 
 **Development build** · Windows x64 VST3 and standalone · macOS universal VST3, AU and standalone · Chrome or Edge controller
 
-[Install](#get-a-build) · [First performance](#first-performance) · [Studio One](#studio-one-and-fender-studio-pro) · [Save a session](#save-and-reopen) · [Troubleshoot](#troubleshooting) · [Deploy](#deployment-guide) · [Product roadmap](ROADMAP.md)
+[Tremolo](#play-tremolo) · [Install](#get-a-build) · [First performance](#first-performance) · [Studio One](#studio-one-and-fender-studio-pro) · [Save a session](#save-and-reopen) · [Troubleshoot](#troubleshooting) · [Deploy](#deployment-guide) · [Product roadmap](ROADMAP.md)
+
+## Play Tremolo
+
+Click **Try Tremolo** in the browser to play a synth loop and open the three controls. **Pulse** starts at 3.5 Hz. Open your right hand for depth, rotate the right wrist for speed and open the left hand to square off the wave. **Chop** starts at 7 Hz and uses right-hand height for speed and wrist rotation for shape. **Perform** returns to the camera view.
+
+In the native editor select **Tremolo** or **Stutter**. The menu below the curve switches between **Free**, quarter, eighth, eighth-triplet, sixteenth and thirty-second notes. Host tempo sets the pulse period or the next slice length. No phase reset or trigger quantization is applied. With no host BPM, 120 BPM is used. Synced slices are limited to 30–1,000 ms. **Free** restores the saved rate or length. The browser preview uses free timing.
 
 ## Pick a starting point
 
@@ -21,6 +27,8 @@ The native audio engine runs independently of tracking. The browser processes ca
 
 ## Get a build
 
+For **0.7** open [Build and test Gestalt](https://github.com/ianhuxx/Gestalt/actions/workflows/build.yml) and select a successful 0.7 run. Download the Windows x64 or Mac universal artifact. The table below preserves the prior version for rollback.
+
 | 0.6 development build | Contents | SHA-256 of the downloaded zip |
 | --- | --- | --- |
 | [Gestalt-Windows-x64](https://github.com/ianhuxx/Gestalt/actions/runs/49840595103/artifacts/17018744028) | VST3, EXE and camera controller | `1b2ddc7004a89d687e1c8e863022b96c3d8fa72dc009f251d484101fbb9267d2` |
@@ -28,7 +36,7 @@ The native audio engine runs independently of tracking. The browser processes ca
 
 [Build log](https://github.com/ianhuxx/Gestalt/actions/runs/49840595103) · [Preview frame counts, CPU measurements and validation](VALIDATION.md) · [Source at e082060](https://github.com/ianhuxx/Gestalt/tree/e082060f396e3020c541610ae698891c81ea8deb)
 
-Sign in to GitHub to download. These two archives expire on **March 16, 2027**. For another build, open [Actions](https://github.com/ianhuxx/Gestalt/actions/workflows/build.yml), select a run with both jobs green and use **Artifacts**. The Mac upload happens **before** the two AU checks. Wait for the job to finish. Compare the **outer ZIP** to the digest for that exact run before extracting it.
+Sign in to GitHub to download. These two archives expire on **March 16, 2027**. For another build, open [Actions](https://github.com/ianhuxx/Gestalt/actions/workflows/build.yml), select a run with all jobs green and use **Artifacts**. Starting with 0.7, the Mac upload follows direct AU rendering and Apple validation on the Apple silicon job. Wait for the independent Intel check too. Compare the **outer ZIP** to the digest for that exact run before extracting it.
 
 - **Windows** · `Get-FileHash .\Gestalt-Windows-x64.zip -Algorithm SHA256` in PowerShell. The binaries are unsigned.
 - **Mac** · `shasum -a 256 Gestalt-Mac-universal.zip` in Terminal. The bundles are ad hoc signed and have no Apple notarization. Unzip the outer archive, then use Archive Utility on the inner ZIPs you want.
@@ -51,16 +59,16 @@ Reopen the host, rescan effects and insert **Gestalt** on a mono or stereo audio
 1. **Start with sound.** Loop a bright part at low volume. In standalone, select the audio interface, input and output. Use headphones when monitoring a live input. Leave host automation writing off.
 2. **Open the right tab.** Click **Open controller** on the target instance. Select **Starter** in that tab, then **Start camera**. Allow camera access there. If using browser audio alone, skip the native controls.
 3. **Calibrate.** Check hand labels first. **Swap L/R** clears calibration. In **Calibrate**, select a hand, click **Set closed** and hold a relaxed fist through the countdown. Repeat with **Set open** and a flat palm. Check 0–100%. Repeat for the other hand. Use both hands for **Near**, **Far** and **Zero twist**. Choose **Back** to resume routing.
-4. **Check before linking.** **Link FX** can immediately send the entire browser rack, including switches, to the selected instance. Save the session first. Open and close your right hand. With Starter, Filter cutoff moves from about 255 Hz to 20 kHz. Left wrist rotation controls Peak/Q. Distance between hands sets Reverb mix.
+4. **Check before linking.** **Link FX** sends active gesture lanes after movement. It keeps unmapped knobs and switches in place. Press/release lanes, Stutter, deliberate knob edits and recorded automation can act immediately. **Rack… → Apply entire rack** explicitly sends all knobs and switches. **Undo rack** restores the previous rack and disconnects control. Stop writing before either action. Open and close your right hand. With Starter, Filter cutoff moves from about 255 Hz to 20 kHz. Left wrist rotation controls Peak/Q. Distance between hands sets Reverb mix.
 5. **Keep a take.** Enable host automation writing for the intended parameters, perform a short pass, end momentary gestures, stop writing and select **Release** in the native editor. Switch the host to **Read**. Play back with your hands down and check the bounce.
 
 **Signal path** · Drive → Filter → Phaser → Chorus → Tremolo → Stutter → Delay → Reverb
 
 Click a module name to see its three controls. In the browser, right-click a knob to assign a lane, Shift-drag for fine adjustment or double-click to reset. Manual adjustment mutes that knob’s route. Click the lane number to re-enable it. Reverse a range by swapping its endpoints.
 
-**Stutter · Tape Fragments** captures audio already playing. Pinch your right thumb and index finger to loop it. Right wrist rotation sets the next slice length, left hand height sets the gate and left hand openness adds delay. The length dial spans 30–600 ms and runs independently of host tempo.
+**Stutter · Tape Fragments** captures audio already playing. Pinch your right thumb and index finger to loop it. Right wrist rotation sets the next slice length, left hand height sets the gate and left hand openness adds delay. The free length dial spans 30–600 ms. The native sync menu can instead follow tempo.
 
-> **Before Hold, Unlink FX or playback, open the pinch and confirm Stutter Mix reaches 0%.** Hold suspends output. Unlink stops sending FX changes. Either can leave the last mix in place. If a loop persists, bypass the effect, stop host writing, click native **Release** and manually set **Stutter Mix** to zero. Check the automation lane before re-enabling the effect.
+> **Before Hold, Unlink FX or playback, open the pinch and confirm Stutter Mix reaches 0%.** Hold suspends output. Unlink stops sending FX changes. Version 0.7 clears a live Stutter trigger when the controller relinquishes it. Version 0.6 can leave the last mix in place. If a loop persists, bypass the effect, stop host writing, click native **Release** and manually set **Stutter Mix** to zero. Check the automation lane before re-enabling the effect.
 
 ## Studio One and Fender Studio Pro
 
@@ -107,7 +115,7 @@ The default suggestions are CC20 volume, CC21 cutoff, CC22 send, CC23 delay bypa
 | Editable performance | **Automation → Save take** (`.gestalt.json`) plus the original clip | **Automation → Import**, then **Render video → Relink original video** if needed. **Write** replaces the current take. |
 | Portable controller data | **Record MIDI** and click again to save, or **Export MIDI** from a take | Import the `.mid` into the DAW and check timing and CC routing. |
 
-**Save copy** uses browser storage. The native controller can reopen on a different local port, so saved presets and calibration may appear missing. Preset JSON excludes hand calibration, devices and live arming. Keep exports with the project. The local controller URL is temporary and private.
+Version 0.7 stores the active controller profile, calibration and hand labels with the native instance. Wait for the controller to sync before saving the project. Reopen its controller after restoring host state. The personal library stays in browser storage and can differ across ports. Export a preset to move it between instances. **Include hand calibration** is optional and checked by default. Hardware and live arming stay off. Keep exports with the project. The local controller URL is temporary and private.
 
 ## Capture and playback
 
@@ -272,7 +280,7 @@ From the checkout root in PowerShell 7, put the x64 SignTool on PATH. Set `$env:
 ```powershell
 & {
     $ErrorActionPreference = 'Stop'
-    $version = '0.6.0'
+    $version = '0.7.0'
     $src = 'build-win/Gestalt_artefacts/Release'
     $tool = (Get-Command signtool.exe -CommandType Application).Source
     $dll = (Resolve-Path -LiteralPath $env:GESTALT_DLIB).Path

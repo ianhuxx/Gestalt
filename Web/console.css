@@ -1,4 +1,4 @@
-/* Gestalt 06 — a single chassis with a two-level control surface. */
+/* Gestalt 07 — a single chassis with a two-level control surface. */
 :root{--paper:#ecebe4;--sub:#a8aaab;--rail:#3b3d3e;--black:#131517;--led:#ffc579;--warm:#e3dad0;--mono:"SFMono-Regular",Consolas,"Liberation Mono",monospace;--ui:"Segoe UI Variable","Segoe UI",Helvetica,Arial,sans-serif;font:14px var(--ui);color:var(--paper);background:#141517;color-scheme:dark}
 *{box-sizing:border-box}
 body{margin:0;min-height:100vh;display:grid;align-items:center;background:radial-gradient(ellipse at 50% 0%,#383a3c,#111214 92%)}
@@ -188,3 +188,13 @@ dialog.cinema{width:min(94vw,940px);background:#131416}
 #proofFrames,#proofStats{font:12px var(--mono);color:#e8e1cc}
 #proofStats{margin:12px 0 0;text-align:center}
 #proofMeter{flex:1;min-width:45px;height:6px;accent-color:var(--led)}
+
+#welcome>div{flex-wrap:wrap;gap:6px}
+#welcome #hearPulse{border-color:#ffbd77;color:#211807;background:linear-gradient(#ffd8a6,#f4ab61)}
+#welcome #hearPulse:hover{background:#ffe3bf}
+#link{border-color:#e3b979;color:var(--led)}
+#link.active{background:var(--led);color:#181a1d}
+#rackPush{color:#eee;border-color:#ffffff30}
+#rackAction .line{flex-wrap:wrap}
+#presetCal{width:auto}
+@media(max-width:780px){nav{flex-wrap:wrap;height:auto;padding:6px 8px}nav button{padding:0 6px}}

@@ -8,6 +8,26 @@ static void require(bool b){ if(!b){std::fputs("DSP assertion failed\n",stderr);
 int main(){
     for(int hz:{44100,48000,96000,192000}){
         Engine dsp;
+        require(beatSeconds(120,0)==0&&beatSeconds(120,1)==.5f&&beatSeconds(120,2)==.25f);
+        require(beatSeconds(0,1)==0&&beatSeconds(90,6)==0);
+        // Constant input makes the amplitude envelope directly measurable.
+        Params pulse=initial;pulse[0]=pulse[2]=0;pulse[1]=1;pulse[9]=0;
+        std::vector<float> probe(size_t(hz),.25f);
+        dsp.prepare(hz,pulse);
+        dsp.render(probe.data(),nullptr,hz,pulse,120,2,0);
+        for(int k=0;k<4;++k){
+            require(probe[size_t((k+.25)*hz/4)]<.001f);
+            require(probe[size_t((k+.75)*hz/4)]>.249f);
+        }
+        // The synced stutter must replay an impulse one eighth note later.
+        pulse[1]=0;pulse[23]=1;
+        dsp.prepare(hz,pulse);probe.assign(size_t(hz),0);
+        probe[size_t(hz/4+hz/10)]=.3f;
+        dsp.render(probe.data(),nullptr,hz/2,pulse,120,0,2);
+        pulse[21]=1;
+        dsp.render(probe.data()+hz/2,nullptr,hz/2,pulse,120,0,2);
+        require(probe[size_t(hz/2+hz/10)]>.29f);
+        require(probe[size_t(3*hz/4+hz/10)]>.29f);
         Params p=initial;
         std::array<float,257> l{},r{};
         for(int i=24;i<32;++i)p[i]=0;

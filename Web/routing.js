@@ -14,12 +14,13 @@ function libraryEntry(n) {
     return n < factoryCount ? Settings.factory(n) : Settings.read(personal[n - factoryCount]);
 }
 function presetData(name) {
-    return Settings.read({ format: Settings.fmt, name, rows, channel, ms, knobs, fxOn });
+    return Settings.read({ format: Settings.fmt, name, rows, channel, ms, knobs:LiveControl.idleRack(rows,knobs), fxOn });
 }
 function save() {
     try {
         const active = presetData(libraryEntry(sceneNo).name);
-        localStorage.setItem(storageKey, JSON.stringify({ active, personal, cal, sceneNo, mirrorLabels }));
+        Instance.persist(active);
+        localStorage.setItem(storageKey, JSON.stringify({ active, personal, cal, sceneNo, mirrorLabels, factoryCount }));
         return true;
     }
     catch {
@@ -53,14 +54,16 @@ function sceneMenu() {
 function choose(i) {
     if (transport !== 'idle')
         finishTake();
+    endMomentary();
     const total = factoryCount + personal.length;
     sceneNo = (i + total) % total;
     applyPreset(libraryEntry(sceneNo));
-    if(armed && typeof manualUntil!=='undefined')manualUntil.fill(clock()+250);
+    manualUntil.fill(0);
     sceneMenu();
     changed();
 }
 function changed() {
+    endMomentary();
     if (transport !== 'idle')
         finishTake();
     showLanes();
@@ -93,6 +96,7 @@ function openBank() {
       <p>Save routing, response curves, MIDI assignments, smoothing and the effects rack. Hardware connections stay off when you reopen Gestalt.</p>
       <div class="setting"><label for="presetName">Name</label><input id="presetName" type="text" maxlength="40" autocomplete="off"></div>
       <div class="line"><button class="hot" id="saveNew">Save copy</button><button id="overwrite">Update current</button></div>
+      <label class="line"><input id="presetCal" type="checkbox" checked> Include hand calibration in export</label>
       <div class="line banktools"><button id="loadPreset">Import JSON</button><button id="share">Export JSON</button></div>
       <p id="bankMsg" role="status"></p><div id="savedList"></div>`);
     const selected = libraryEntry(sceneNo).name;
@@ -113,7 +117,9 @@ function openBank() {
     $('loadPreset').onclick = () => $('presetFile').click();
     $('share').onclick = () => {
         const name = $('presetName').value.trim() || selected + ' II';
-        download(JSON.stringify(presetData(name), null, 2), 'application/json', 'gestalt-preset.json');
+        const packet=presetData(name);
+        if($('presetCal').checked)packet.calibration={cal,mirrorLabels};
+        download(JSON.stringify(packet, null, 2), 'application/json', 'gestalt-preset.json');
     };
     personal.forEach((entry, i) => {
         const group = document.createElement('div'), open = document.createElement('button'), del = document.createElement('button');
@@ -150,7 +156,8 @@ $('presetFile').onchange = async (e) => {
     try {
         if (file.size > 65536)
             throw Error('Preset exceeds 64 KB.');
-        const preset = Settings.read(JSON.parse(await file.text()));
+        const packet=JSON.parse(await file.text());
+        const preset=Settings.read(packet);
         const names = new Set([...personal.map(x => x.name), ...presets.map(p => p[0])].map(s => s.toLowerCase()));
         const base = preset.name.slice(0, 34);
         let suffix = 2;
@@ -158,6 +165,12 @@ $('presetFile').onchange = async (e) => {
             preset.name = base + ' ' + suffix++;
         setHold(true);
         storePreset(preset);
+        if(packet.calibration){
+            cal=Settings.validCalibration(packet.calibration.cal);
+            mirrorLabels=packet.calibration.mirrorLabels===true;
+            historyHands=[];bank=[];save();
+            notice('Preset and calibration restored · Resume when ready');
+        }
     }
     catch (err) {
         if ($('bankMsg'))
@@ -172,10 +185,11 @@ $('reset').onclick = () => choose(sceneNo);
 $('onlyActive').onclick = () => { filterActive = !filterActive; renderRows(); };
 applyPreset(Settings.factory(12));
 try {
-    const state = JSON.parse(localStorage.getItem(storageKey));
+    const state = native?null:JSON.parse(localStorage.getItem(storageKey));
     if (state) {
         personal = state.personal.slice(0, 100).map(Settings.read);
-        if(state.active?.format==='gestalt.preset.v1'&&state.sceneNo>=12)state.sceneNo+=6;
+        const originalCount=state.factoryCount??(state.active?.format==='gestalt.preset.v1'?12:18);
+        if(state.sceneNo>=originalCount)state.sceneNo+=factoryCount-originalCount;
         sceneNo = Number.isInteger(state.sceneNo) && state.sceneNo >= 0 && state.sceneNo < factoryCount + personal.length ? state.sceneNo : 0;
         applyPreset(state.active);
         cal = Settings.validCalibration(state.cal);
