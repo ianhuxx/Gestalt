@@ -10,7 +10,9 @@ Close your right hand to darken a guitar loop. Open it to bring the highs back. 
 
 ## Play Tremolo
 
-Click **Try Tremolo** in the browser to play a synth loop and open the three controls. **Pulse** starts at 3.5 Hz. Open your right hand for depth, rotate the right wrist for speed and open the left hand to square off the wave. **Chop** starts at 7 Hz and uses right-hand height for speed and wrist rotation for shape. **Perform** returns to the camera view.
+Click **Try Tremolo** in the browser to play a synth loop or the audio you already loaded and open the three controls. **Pulse** starts at 3.5 Hz. Open your right hand for depth, rotate the right wrist for speed and open the left hand to square off the wave. **Chop** starts at 7 Hz and uses right-hand height for speed and wrist rotation for shape. **Perform** returns to the camera view.
+
+**To hear these presets on a DAW track**, open the controller from that track, select **Tremolo · Pulse** or **Tremolo · Chop** in the preset menu and leave the browser synth stopped. With automation writing off, choose **Link FX → Rack… → Apply entire rack** to copy the preset sound. This changes the whole rack. **Undo rack** restores your previous settings and unlinks. To keep your current sound, use **Link FX** alone and move the mapped lanes.
 
 In the native editor select **Tremolo** or **Stutter**. The menu below the curve switches between **Free**, quarter, eighth, eighth-triplet, sixteenth and thirty-second notes. Host tempo sets the pulse period or the next slice length. No phase reset or trigger quantization is applied. With no host BPM, 120 BPM is used. Synced slices are limited to 30–1,000 ms. **Free** restores the saved rate or length. The browser preview uses free timing.
 
@@ -33,16 +35,16 @@ The native audio engine runs independently of tracking. The browser processes ca
 
 ## Get a build
 
-For **0.7** open [Build and test Gestalt](https://github.com/ianhuxx/Gestalt/actions/workflows/build.yml) and select a successful 0.7 run. Download the Windows x64 or Mac universal artifact. The table below preserves the prior version for rollback.
+Download a **0.7 development build** from the [verified run](https://github.com/ianhuxx/Gestalt/actions/runs/50147564179) for [commit 25d01b8](https://github.com/ianhuxx/Gestalt/tree/25d01b8be8e344543f685a7a7d2ad237df515d93). Sign in to GitHub first. These two artifacts expire on **2027-03-17**.
 
-| 0.6 development build | Contents | SHA-256 of the downloaded zip |
+| 0.7 development build | Contents | SHA-256 of the downloaded ZIP |
 | --- | --- | --- |
-| [Gestalt-Windows-x64](https://github.com/ianhuxx/Gestalt/actions/runs/49840595103/artifacts/17018744028) | VST3, EXE and camera controller | `1b2ddc7004a89d687e1c8e863022b96c3d8fa72dc009f251d484101fbb9267d2` |
-| [Gestalt-Mac-universal](https://github.com/ianhuxx/Gestalt/actions/runs/49840595103/artifacts/17022660874) | VST3, AU, app and camera controller | `e8fba24677acf42867bbb9d7ca110682d5f95f07d6fd0480bced39edb28a622b` |
+| [Gestalt-Windows-x64](https://github.com/ianhuxx/Gestalt/actions/runs/50147564179/artifacts/17159607465) | VST3, EXE and camera controller | `0c75912d04ecbfff2c074669ed27a2bd751fcf882b4a3c7ea5cfb9ecfe83d528` |
+| [Gestalt-Mac-universal](https://github.com/ianhuxx/Gestalt/actions/runs/50147564179/artifacts/17160569021) | VST3, AU, app and camera controller | `12dd512778b6bc7a554f87da9c967bb452376db83c469e663ad2868e18609370` |
 
-[Build log](https://github.com/ianhuxx/Gestalt/actions/runs/49840595103) · [Preview frame counts, CPU measurements and validation](VALIDATION.md) · [Source at e082060](https://github.com/ianhuxx/Gestalt/tree/e082060f396e3020c541610ae698891c81ea8deb)
+[Test results and known limits](VALIDATION.md) · [Previous 0.6 downloads and hashes](https://github.com/ianhuxx/Gestalt/blob/fd47788e309f03d6eb915b94e297d7ce27520ddb/VALIDATION.md#package-checksums)
 
-Sign in to GitHub to download. These two archives expire on **March 16, 2027**. For another build, open [Actions](https://github.com/ianhuxx/Gestalt/actions/workflows/build.yml), select a run with all jobs green and use **Artifacts**. Starting with 0.7, the Mac upload follows direct AU rendering and Apple validation on the Apple silicon job. Wait for the independent Intel check too. Compare the **outer ZIP** to the digest for that exact run before extracting it.
+For another build, open [Actions](https://github.com/ianhuxx/Gestalt/actions/workflows/build.yml), select a run with all jobs green and use **Artifacts**. Starting with 0.7, the Mac upload follows direct AU rendering and Apple validation on the Apple silicon job. Wait for the independent Intel check too. Compare the **outer ZIP** to the digest for that exact run before extracting it.
 
 - **Windows** · `Get-FileHash .\Gestalt-Windows-x64.zip -Algorithm SHA256` in PowerShell. The binaries are unsigned.
 - **Mac** · `shasum -a 256 Gestalt-Mac-universal.zip` in Terminal. The bundles are ad hoc signed and have no Apple notarization. Unzip the outer archive, then use Archive Utility on the inner ZIPs you want.
@@ -58,7 +60,7 @@ Close the host before installing. Use one format per track. The standalone app a
 | Standalone | Open `Gestalt.exe` | Extract the app archive and move `Gestalt.app` to Applications |
 | Browser | Open `Gestalt.html` in Chrome or Edge | Open `Gestalt.html` in Chrome or Edge |
 
-Reopen the host, rescan effects and insert **Gestalt** on a mono or stereo audio track. [Validation notes](VALIDATION.md) cover the automated hosts and short video fixtures. A universal Mac build includes both CPU architectures. The recorded 0.6 run executed on Intel.
+Reopen the host, rescan effects and insert **Gestalt** on a mono or stereo audio track. [Validation notes](VALIDATION.md) cover the automated hosts and short video fixtures. A universal Mac build includes both CPU architectures. The 0.7 build runs its Mac tests on both Intel and Apple silicon.
 
 ## First performance
 
@@ -117,11 +119,11 @@ The default suggestions are CC20 volume, CC21 cutoff, CC22 send, CC23 delay bypa
 | Keep | Save now | Restore later |
 | --- | --- | --- |
 | Native sound and host automation | Save the DAW project after **Release** | Reopen the project in **Read**. Check playback before linking. |
-| Routes, curves, smoothing, MIDI assignments and rack | Preset save icon → **Export JSON** (`.gestalt-preset.json`) | Open the intended instance’s controller, **Import JSON**, check the rack, recalibrate and reconnect ports. Resume when ready. |
+| Routes, response curves, smoothing, MIDI assignments and rack | Preset save icon → **Export JSON** (`.gestalt-preset.json`) | Open the intended instance’s controller, **Import JSON**, check the rack, recalibrate and reconnect ports. Resume when ready. |
 | Editable performance | **Automation → Save take** (`.gestalt.json`) plus the original clip | **Automation → Import**, then **Render video → Relink original video** if needed. **Write** replaces the current take. |
 | Portable controller data | **Record MIDI** and click again to save, or **Export MIDI** from a take | Import the `.mid` into the DAW and check timing and CC routing. |
 
-Version 0.7 stores the active controller profile, calibration and hand labels with the native instance. Wait for the controller to sync before saving the project. Reopen its controller after restoring host state. The personal library stays in browser storage and can differ across ports. Export a preset to move it between instances. **Include hand calibration** is optional and checked by default. Hardware and live arming stay off. Keep exports with the project. The local controller URL is temporary and private.
+Version 0.7 stores the active controller profile, calibration and hand labels with the native instance. Wait for the controller to sync before saving the project. Reopen its controller after restoring host state. The standalone browser page keeps its personal library in browser storage. A new native controller tab restores just the active session profile. Export any other custom presets before closing it. Export a preset to move it between instances. **Include hand calibration** is optional and checked by default. Hardware and live arming stay off. Keep exports with the project. The local controller URL is temporary and private.
 
 ## Capture and playback
 

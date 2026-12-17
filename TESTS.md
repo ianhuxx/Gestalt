@@ -15,15 +15,15 @@ node Tests/proof.test.cjs
 python -B Tests/osc_test.py
 ```
 
-The preview test uses a virtual decoder and clock. It checks 30/60 fps, one-frame and long clips, repeated playback, bounded memory, pause accounting, a 110 ms late callback and disposal. Use the browser test for real codec performance.
+The live-control test exercises movement thresholds, MIDI switch release and rack transfer validation. It counts the output cycles produced by both tremolo presets over two seconds. The preview test uses a virtual decoder and clock. It checks 30/60 fps, one-frame and long clips, repeated playback, bounded memory, pause accounting, a 110 ms late callback and disposal. Use the browser test for real codec performance.
 
 ## Native checks
 
 Run the platform build described in [BUILD.md](BUILD.md). The build runs the following checks in Release mode.
 
-- **Engine** exercises exact bypass, a reverb tail, random extreme controls, mono and stereo at 44.1, 48, 96 and 192 kHz. The final benchmark times approximately ten seconds of stereo DSP in blocks of 128. Multiply elapsed seconds by ten to estimate percent of one core. These numbers exclude the host, controller, driver, graphics and camera inference.
-- **Bridge** opens the loopback endpoint and checks the controller handshake.
-- **VST3Host** scans the built VST3 from a separate JUCE host, creates an instance, checks its parameter count, round-trips state and processes stereo impulses at 48 kHz in 64, 128 and 512 sample blocks. It fails on silent, unbounded or non-finite output.
+- **Engine** exercises tempo-synced tremolo cycles and stutter impulses, exact bypass, a reverb tail, random extreme controls, mono and stereo at 44.1, 48, 96 and 192 kHz. The final benchmark times approximately ten seconds of stereo DSP in blocks of 128. Multiply elapsed seconds by ten to estimate percent of one core. These numbers exclude the host, controller, driver, graphics and camera inference.
+- **Bridge** checks the local controller handshake, motion packet parsing, round-trip profile storage and a 32-control snapshot.
+- **VST3Host** scans the built VST3 from a separate JUCE host, creates an instance, checks its parameter count, round-trips the two sync parameter values through saved state and processes stereo impulses at 48 kHz in 64, 128 and 512 sample blocks. It fails on silent, unbounded or non-finite output.
 - The Mac build verifies both architectures and ad hoc signatures. The Mac CI job packages all three bundles, runs a direct AU factory test for 100 stereo blocks, then installs the AU on a temporary machine, waits for registration and runs Apple’s `auval -v aufx Gstf Gest`.
 
 For a C++ engine-only check without JUCE downloads use
@@ -55,5 +55,6 @@ Compare the player’s drawn frame count with the expected count. The preview de
 
 1. Check the camera, exposure, hands, orientation, actual interface and the chosen DAW buffer size. Load the model before starting. Confirm that closing and opening each hand reaches 0 and 100% after calibration.
 2. Record a short automation pass in a copy of the session. Check for end-of-gesture releases when tracking is lost. Try two instances, leave one disconnected, then verify that only the desired track follows the controller.
-3. Test Stutter press and release, close the controller during a held slice, and check recovery. Use **Release** before DAW playback. Reload the project, compare automation and bounce offline.
-4. Rehearse for the intended duration with monitoring enabled. Watch the host's audio deadline meter separately from video FPS. Confirm the Mac AU and Windows VST3 in your actual host. The automated checks do not cover commercial DAWs, device permissions, Apple silicon runtime performance or stage lighting.
+3. Set the DAW to 120 BPM. In the native editor choose Tremolo **1/8** and listen for four pulses per second on a sustained sound. At 90 BPM expect three per second. Check **Free** restores the previous dial value. Repeat with Stutter **1/8** and a new trigger at each tempo. Expect 250 ms and about 333 ms respectively.
+4. Test Stutter press and release, close the controller during a held slice, and check recovery. Use **Release** before DAW playback. Reload the project, compare automation and bounce offline.
+5. Rehearse for the intended duration with monitoring enabled. Watch the host's audio deadline meter separately from video FPS. Confirm the Mac AU and Windows VST3 in your actual host. Hosted native checks cover Windows x64, Intel Mac and Apple silicon. They leave commercial DAWs, physical interfaces, camera permissions and stage lighting untested.

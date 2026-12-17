@@ -17,13 +17,15 @@ The central span value sits between mirrored left and right readings. A dash mea
 | Delay | Mix | Time | Feedback |
 | Reverb | Mix | Decay | Tone |
 
+Tremolo and Stutter also have a native tempo menu. In **Free**, the rate or length dial is editable. Selecting a note division preserves that value and displays the derived frequency or slice length. The host supplies the tempo. The browser demo uses the free-rate controls.
+
 The response graphics illustrate the controls. They do not measure the output spectrum. The native window starts at 920 × 574 and scales as a unit. Adjustment targets remain aligned with their numeric labels. The native display polls at 20 Hz independently of audio processing.
 
 ## Camera controller
 
 **Perform** puts the real camera or loaded clip next to the six route slots. **Effects** opens the editor. **Automation** shows the recorded gesture lanes. Inspect one route at a time. Use the lane number to mute it, S to solo it and Active only to hide unused controls. An inverted range changes a destination without altering the hand calibration shared by other routes.
 
-**Prism, Halo, Radar, Contour, Staff, Chrome, Ink** and **Clean** share the same fitted video bounds. Clean removes drawing. In the other modes, points come from the detector or recorded poses. Gestalt draws no substitute hands when tracking is lost. Video review uses a dedicated queue. Its speed may vary without delaying a MIDI message or changing the exported frame times.
+**Prism, Halo, Radar, Contour, Staff, Chrome, Ink** and **Clean** share the same fitted video bounds. Clean removes drawing. In the other modes, points come from the detector or recorded poses. Gestalt draws no substitute hands when tracking is lost. Silent frame review uses a bounded decode queue and can run slowly to preserve frame order. **Play with sound** or **Play file** switches to real-time playback of the export. Gestalt takes the optional audio from a local DAW bounce, with an adjustable start offset.
 
 ## Design references
 
