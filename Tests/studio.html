@@ -92,18 +92,59 @@ async function run(){
     $('relink').files=sourceFile.files;$('relink').onchange({target:$('relink')});
     const format=Number(new URLSearchParams(location.search).get('format')||0);
     $('qualityFilm').selectedIndex=format;
+    if(options.has('mix')){
+        const wav=new ArrayBuffer(44+48000*2),v=new DataView(wav);
+        function tag(p,t){for(const c of t)v.setUint8(p++,c.charCodeAt(0))}
+        tag(0,'RIFF');v.setUint32(4,wav.byteLength-8,true);tag(8,'WAVEfmt ');
+        v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);
+        v.setUint32(24,48000,true);v.setUint32(28,96000,true);
+        v.setUint16(32,2,true);v.setUint16(34,16,true);tag(36,'data');v.setUint32(40,96000,true);
+        for(let i=0;i<48000;i++)v.setInt16(44+2*i,Math.round(12000*Math.sin(2*Math.PI*330*i/48000)),true);
+        const bounce=new DataTransfer();bounce.items.add(new File([wav],'tone.wav',{type:'audio/wav'}));
+        $('mixFile').files=bounce.files;$('mixFile').onchange();$('mixOffset').value=125;
+    }
     await $('renderGo').onclick();
     if(!files.webm)throw Error($('renderStatus').textContent);
     const expected=Math.ceil(take.frames.at(-1)[0]*(format===2?60:30)/1000);
+    if(options.has('mix')){
+        const ctx=new OfflineAudioContext(2,1,48000);
+        const sound=await ctx.decodeAudioData(await files.webm.arrayBuffer());
+        const onset=ch=>sound.getChannelData(ch).findIndex(x=>Math.abs(x)>.08)/48;
+        requirePass(sound.numberOfChannels===2&&[0,1].every(ch=>Math.abs(onset(ch)-125)<10),
+            'Opus stereo offset, expected 125 ms, measured '+onset(0).toFixed(2)+' ms');
+        requirePass(Math.abs(sound.duration-expected/(format===2?60:30))<.021,
+            'Audio duration '+sound.duration.toFixed(4)+' s');
+    }
     if(!$('proofPlay'))throw Error('Missing review player');
     if(options.has('stress')){
         await wait(440);
         const busyUntil=performance.now()+110;
         while(performance.now()<busyUntil){} // Simulate a blocked compositor for this test only.
     }
-    const timeout=performance.now()+12000;
-    while($('proofPlay').textContent!=='Replay'&&performance.now()<timeout&&!$('proofPlay').disabled)await wait(60);
+    // Measure speed separately. Fail a stalled review even on a throttled display.
+    let timeout=performance.now()+15000,previous=0;
+    log('Review visibility · '+doc.visibilityState+' · '+(doc.hasFocus()?'focused':'unfocused'));
+    let ticks=0;
+    const measure=()=>{ticks++;if($('proofPlay')?.textContent==='Pause')app.requestAnimationFrame(measure)};
+    app.requestAnimationFrame(measure);
+    while($('proofPlay').textContent!=='Replay'&&performance.now()<timeout&&!$('proofPlay').disabled){
+        await wait(60);
+        if($('proofMeter').value>previous){previous=$('proofMeter').value;timeout=performance.now()+15000}
+    }
+    log('Browser refresh count during review · '+ticks);
     requirePass($('proofMeter').value===expected&&$('proofPlay').textContent==='Replay','Rendered preview '+$('proofFrames').textContent+' · '+$('proofStats').textContent);
+    if(options.has('mix')){
+        const v=$('proofVideo');
+        v.muted=true;
+        click('proofMode');
+        await new Promise((resolve,reject)=>{
+            v.onplaying=resolve;v.onerror=()=>reject(Error('Mix review failed'));
+            setTimeout(()=>reject(Error('Playback timeout')),9000);
+        });
+        requirePass(!v.hidden&&$('proofImage').hidden,'Real-time file playback');
+        click('proofMode');
+        requirePass(v.paused&&v.hidden&&!$('proofImage').hidden,'Returned to silent frame review');
+    }
     click('proofDone');
     const result=document.getElementById('result');
     result.src=URL.createObjectURL(files.webm);result.hidden=false;result.width=portraitWidth();

@@ -23,7 +23,13 @@ In the native editor select **Tremolo** or **Stutter**. The menu below the curve
 | Control other tracks | Browser → **Studio One · Global** → **Connect** | Pair one CC with automation writing off. Confirm only the intended track moves. |
 | Rehearse the same movement twice | Browser → **Video → Open + write** | Choose a short clip. Check **Automation** for curves, then use **Read**. |
 
-The native audio engine runs independently of tracking. The browser processes camera frames locally and downloads [MediaPipe Tasks Vision 0.10.21 and a hand model](Web/vision.js) from jsDelivr and Google Storage. Check access before a session. A cold start without internet may fail. Manual native effects still work without the browser.
+The native audio engine runs independently of tracking. The browser processes camera frames locally and downloads [MediaPipe Tasks Vision 0.10.21 and a hand model](Web/vision.js) from jsDelivr and Google Storage. Manual native effects still work without the browser.
+
+### Prepare for an offline performance
+
+1. In a desktop Chromium browser, stop capture and playback. Choose **Connect → Prepare offline file** while online. Gestalt downloads about 18 MB, verifies four pinned SHA-256 hashes and saves a `.gestalt-tracker` file. Keep it alongside your set.
+2. In each new controller tab choose **Connect → Load file** and select that file. Look for **Offline tracker verified**, then start the camera. The verified loader, SIMD WebAssembly runtime, JS module and model stay local to that tab. **Use online** returns to network loading.
+3. Before a show, start a new tab with the network disconnected and test both hands. Use the current browser and a CPU with WebAssembly SIMD support. If loading fails, reconnect, prepare a new copy using the same controller version and retry. A hash mismatch blocks the import. [Asset manifest](Web/tracker.js) · [Tracker test](Tests/offline.html)
 
 ## Get a build
 
@@ -121,7 +127,9 @@ Version 0.7 stores the active controller profile, calibration and hand labels wi
 
 - **Write** records six local lanes. Drag on a curve to edit it. **Read** uses the browser clock. Use the DAW’s own automation for a production bounce tied to its transport.
 - **Video → Capture source + write** keeps clean footage for re-editing. **Record + write** records the display and motion. Display recordings can include the browser synth or file if already playing. Browser capture excludes DAW and microphone audio.
-- **Render video** exports silent VP8 WebM up to five minutes long, in 720p30, 1080p30 or 1080p60. Portrait input stays vertical. Pair the result with the DAW bounce in your editor. A 60 fps export can repeat source frames. Review can stretch under load to show frames in sequence.
+- **Render video** exports VP8 WebM up to five minutes long, in 720p30, 1080p30 or 1080p60. Portrait input stays vertical. A 60 fps export can repeat source frames.
+- For sound, bounce a mono or stereo PCM WAV from your DAW starting at the first frame of the take. Choose **Render video → Add DAW mix**, then **Render WebM**. Set **Audio offset** in milliseconds if needed. Enter `125` to delay the sound by one eighth of a second or `-125` to trim that much from the front. The mix is padded or trimmed to video length and encoded locally as stereo Opus at 48 kHz. Use a file up to 128 MB and a browser with WebCodecs Opus encoding. Remove the mix to export silent video. Retain the WAV for mastering.
+- **Play with sound** opens real-time playback of the saved file. **Frame review** is silent and can slow down to show every picture in order. Keep the tab visible. The session JSON excludes the mix and original clip. Relink them for a new export.
 - Eco, Live and Fine target 15, 20 and 30 tracking updates per second. Tracking, preview and export run on different clocks. [Test procedures](TESTS.md) include portrait, landscape and delayed refresh cases.
 
 ## Troubleshooting
@@ -133,7 +141,7 @@ Version 0.7 stores the active controller profile, calibration and hand labels wi
 | A hand moves but a knob stays still | Check **Resume**, **Back** out of calibration, clear Solo and enable the lane. Verify the module is on and the destination is correct. |
 | No plug-in after a scan | Check the whole bundle is in the right folder with no extra nesting. Check both user and system Mac folders for duplicates. Rescan. For AU run `auval -v aufx Gstf Gest` after installation. |
 | Playback fights the live controls | End the pinch, confirm zero mix, stop writing and select **Release**. Disable external MIDI output if a separate controller also drives the track. |
-| Video stutters or has no audio | Try **Live 20** or **Eco 15**, keep the tab visible, then inspect the exported file separately. Offline renders are silent by design. |
+| Video stutters or has no audio | Try **Live 20** or **Eco 15**, keep the tab visible, then inspect the exported file separately. Add a DAW mix at render time and choose **Play with sound**. If review is slow, choose **Play file** for real-time playback of a silent render. |
 
 [Report a reproducible issue](https://github.com/ianhuxx/Gestalt/issues/new) with build SHA, OS and CPU, DAW and plug-in format, sample rate and buffer, browser, tracking mode, preset, expected result and steps. Omit controller URLs, credentials, personal footage and private sessions.
 

@@ -46,7 +46,7 @@ python Start.py
 
 Use `python3` if required on your machine. The page is at [127.0.0.1:47963](http://127.0.0.1:47963/Gestalt.html). Optional OSC messages go to 127.0.0.1 on UDP 9000, with addresses `/gestalt/1` through `/gestalt/6`. Change the port with `python Start.py --osc-port 9100`. Ctrl+C closes the helper. For direct plug-in control use **Open controller** on that instance instead. Native targets package the page internally at compile time and serve it on demand. No Python runtime is required for those targets.
 
-Use recent desktop Chrome or Edge for Web MIDI, camera access, WebCodecs and worker support. The tracking model and runtime load from Google and jsDelivr. Allow the browser to finish loading them before a show. Do a soundcheck with the intended connection, browser and interface. Offline availability depends on cached resources.
+Use recent desktop Chrome or Edge for Web MIDI, camera access, WebCodecs and worker support. The tracking model and runtime load from Google and jsDelivr. Allow the browser to finish loading them before a show. Do a soundcheck with the intended connection, browser and interface. For an offline set, prepare and load a [verified tracker file](README.md#prepare-for-an-offline-performance) and test the disconnected setup first.
 
 ## Development and distribution
 

@@ -51,7 +51,7 @@ function paintDisplay(now) {
 }
 function displayTick(now) {
     requestAnimationFrame(displayTick);
-    if (document.hidden || rendering || ($("sound").hidden===false&&!recorder))
+    if (document.hidden || rendering || $('modal').classList.contains('cinema') || ($("sound").hidden===false&&!recorder))
         return;
     const reviewing=transport==='read' && !!reviewURL;
     const period=held?160:speedMode===0?1000/15:reviewing||(!recorder&&speedMode===2)?1000/60:1000/30;
@@ -118,7 +118,7 @@ const Film = (() => {
             return canvas;
         };
     }
-    async function render({ width, height, fps, poses, curves, routes, progress = () => { }, cancelled = () => false }) {
+    async function render({ width, height, fps, poses, curves, routes, mixFile = null, offsetMs = 0, progress = () => { }, cancelled = () => false }) {
         if (!window.VideoEncoder || !window.VideoFrame)
             throw Error('Use a desktop browser with WebCodecs on localhost.');
         if (!poses.length || !curves.length)
@@ -129,6 +129,8 @@ const Film = (() => {
         const total = Math.max(1, Math.ceil(length * fps / 1000));
         if (!footage.blob)
             throw Error('Choose the original clip to render this take.');
+        const mix = mixFile ? await Bounce.encode(mixFile, total / fps, offsetMs, cancelled) : null;
+        if (cancelled()) throw Error('Render cancelled.');
         const { source, close } = await openSource();
         try {
             if (source.videoHeight > source.videoWidth)
@@ -178,7 +180,7 @@ const Film = (() => {
                 progress(total, total);
                 for(let i=0;i<total;++i)if(frames[i].timestamp!==stamp(i))
                     throw Error('Unexpected encoder timestamp at frame '+i);
-                return {blob:Webm.mux(width,height,fps,frames),width,height,fps,frames};
+                return {blob:Webm.mux(width,height,fps,frames,mix),width,height,fps,frames,hasAudio:!!mix};
             }
             finally {
                 if (encoder.state !== 'closed')
@@ -196,9 +198,16 @@ $('exportFilm').onclick = () => {
     if (rendering)
         return;
     dialog('Render video', `
-      <p>Render your original picture with the selected look and edited curves. Portrait input stays vertical. The WebM is silent so you can add your DAW mix.</p>
+      <p>Render your original picture with the selected look and edited curves. Portrait input stays vertical. Add a DAW bounce for stereo sound or leave the video silent.</p>
       <p id="clipLabel"></p><input id="relink" type="file" accept="video/*" hidden>
       <div class="line"><button id="pickClip">Relink original video</button></div>
+      <input id="mixFile" type="file" accept="audio/*,.wav" hidden>
+      <div class="line"><button id="pickMix">Add DAW mix</button><button id="removeMix" hidden>Remove mix</button></div>
+      <div id="mixOptions" hidden>
+        <p id="mixLabel"></p>
+        <div class="setting"><label for="mixOffset">Audio offset · ms</label><input id="mixOffset" type="number" step="1" min="-300000" max="300000" value="0"></div>
+        <p>Positive delays the mix. Negative trims its start. Audio ends with the video. Review is silent.</p>
+      </div>
       <div class="setting"><label for="qualityFilm">Format</label><select id="qualityFilm">
         <option>720p · 30 fps</option><option>1080p · 30 fps</option><option>1080p · 60 fps</option>
       </select></div>
@@ -218,6 +227,17 @@ $('exportFilm').onclick = () => {
         loadReview();
         syncClip();
     };
+    const mixInput = $('mixFile'), offset = $('mixOffset');
+    function updateMix() {
+        const mix = mixInput.files[0];
+        $('mixOptions').hidden = $('removeMix').hidden = !mix;
+        $('pickMix').textContent = mix ? 'Replace mix' : 'Add DAW mix';
+        $('mixLabel').textContent = mix?.name || '';
+        offset.value = 0;
+    }
+    $('pickMix').onclick = () => mixInput.click();
+    mixInput.onchange = updateMix;
+    $('removeMix').onclick = () => { mixInput.value = ''; updateMix(); };
     let cancelled = false;
     $('cancelFilm').onclick = () => { $('modal').close(); };
     $('modal').addEventListener('close', () => { cancelled = true; }, { once: true });
@@ -226,13 +246,15 @@ $('exportFilm').onclick = () => {
         const bar = $('renderMeter'), status = $('renderStatus'), go = $('renderGo');
         rendering = true;
         go.disabled = true;
-        $('pickClip').disabled = true;
+        const controls = [$('pickClip'), $('pickMix'), $('removeMix'), offset, $('qualityFilm')];
+        controls.forEach(el => el.disabled = true);
+        status.textContent = mixInput.files.length ? 'Encoding stereo mix…' : 'Opening picture…';
         bar.hidden = false;
         setHold(true);
         try {
             const clip = await Film.render({
                 width: option ? 1920 : 1280, height: option ? 1080 : 720, fps: option === 2 ? 60 : 30,
-                poses: poseFrames, curves: framesCC, routes: rows,
+                poses: poseFrames, curves: framesCC, routes: rows, mixFile: mixInput.files[0], offsetMs: offset.valueAsNumber,
                 cancelled: () => cancelled, progress: (n, total) => {
                     bar.value = n / total;
                     status.textContent = n + ' / ' + total + ' frames';
@@ -250,8 +272,7 @@ $('exportFilm').onclick = () => {
         finally {
             rendering = false;
             go.disabled = false;
-            if ($('pickClip'))
-                $('pickClip').disabled = false;
+            controls.forEach(el => el.disabled = false);
         }
     };
 };

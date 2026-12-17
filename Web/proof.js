@@ -9,7 +9,7 @@ class ProofPlayer {
         const scale=Math.min(1,1000/width,600/height);
         canvas.width=Math.round(width*scale);
         canvas.height=Math.round(height*scale);
-        this.ctx=canvas.getContext('2d',{alpha:false});
+        this.ctx=canvas.getContext('2d',{alpha:false,desynchronized:true});
         this.update=update;
         this.fail=fail;
         this.queue=[];
@@ -35,6 +35,7 @@ class ProofPlayer {
         this.flushing=false;
         this.drained=false;
         this.primed=false;
+        this.slowFrames=0;this.lastTick=null;
         const failed=err=>{
             if(session!==this.session)return;
             this.close();
@@ -79,13 +80,15 @@ class ProofPlayer {
         if(this.base!==null && this.pausedAt!==null)
             this.base+=performance.now()-this.pausedAt;
         this.pausedAt=null;
-        this.next=null;
+        this.next=this.lastTick=null;
         this.running=true;
         this.raf=requestAnimationFrame(this.tick);
     }
     tick(now){
         if(!this.running)return;
         try{
+            if(this.lastTick!==null && now-this.lastTick>125)++this.slowFrames;
+            this.lastTick=now;
             if(this.queue.length>=Math.min(5,this.clip.frames.length)||this.drained)this.primed=true;
             if(this.primed && (this.next===null||now>=this.next-2)){
                 if(!this.queue.length){
@@ -120,22 +123,29 @@ function proof(result){
     }
     const modal=$('modal');
     const {width,height,fps,frames}=result;
-    dialog('Rendered take','<canvas id="proofImage"></canvas><div class="proofBar"><button id="proofPlay">Pause</button><progress id="proofMeter"></progress><output id="proofFrames"></output><button id="proofDone" class="hot">Done</button></div><p id="proofStats" role="status"></p>');
+    dialog('Rendered take','<canvas id="proofImage"></canvas><video id="proofVideo" controls playsinline hidden></video><div class="proofBar"><button id="proofMode">Play file</button><button id="proofPlay">Pause</button><progress id="proofMeter"></progress><output id="proofFrames"></output><button id="proofDone" class="hot">Done</button></div><p id="proofStats" role="status"></p>');
     modal.classList.add('cinema');
     const play=$('proofPlay'),meter=$('proofMeter'),count=$('proofFrames'),info=$('proofStats');
+    const video=$('proofVideo'),toggle=$('proofMode'),image=$('proofImage');
+    let url;
+    toggle.textContent=result.hasAudio?'Play with sound':'Play file';
     meter.max=frames.length;
     const report=(n,done,elapsed,stalls)=>{
         meter.value=n;
         count.textContent=n+' / '+frames.length;
-        if(!done)return;
+        if(!done){
+            if(player.slowFrames>=3||stalls>=15)
+                info.textContent='Slow review · '+(result.hasAudio?'Play with sound':'Play file')+' for real-time playback.';
+            return;
+        }
         play.textContent='Replay';
         const actual=elapsed>0?((n-1)*1000/elapsed).toFixed(1):'–';
-        info.textContent=width+' × '+height+'   ·   '+fps+' fps file   ·   '+actual+' fps preview   ·   '+stalls+' buffer waits';
+        info.textContent=width+' × '+height+'   ·   '+fps+' fps file   ·   '+actual+' fps preview   ·   '+stalls+' buffer waits'+(result.hasAudio?'   ·   Stereo mix in file':'');
     };
     const failed=()=>{play.disabled=true;info.textContent='Preview unavailable. Your WebM has been exported.'};
     const player=new ProofPlayer(result,$('proofImage'),report,failed);
     function start(){
-        info.textContent=width+' × '+height+'   ·   '+fps+' fps   ·   Saved WebM   /   Silent review';
+        info.textContent=width+' × '+height+'   ·   '+fps+' fps   ·   '+(result.hasAudio?'Stereo mix saved':'Saved WebM')+'   /   Silent review';
         play.textContent='Pause';
         try{player.reset()}catch{player.close();failed()}
     }
@@ -144,9 +154,30 @@ function proof(result){
         else if(player.shown===frames.length)start();
         else {player.resume();play.textContent='Pause'}
     };
+    // The browser media player follows real time. Frame review can run slower
+    // and always stays silent so it never drifts against an audible clock.
+    toggle.onclick=()=>{
+        const realTime=video.hidden;
+        video.hidden=!realTime;
+        image.hidden=play.hidden=meter.hidden=count.hidden=realTime;
+        if(realTime){
+            player.pause();
+            toggle.textContent='Frame review';
+            info.textContent='Real-time playback · Use Frame review to see every frame.';
+            if(!url)video.src=url=URL.createObjectURL(result.blob);
+            video.play().catch(()=>{if(!video.hidden)info.textContent='Press play in the video controls.'});
+        }else{
+            video.pause();
+            toggle.textContent=result.hasAudio?'Play with sound':'Play file';
+            start();
+        }
+    };
     $('proofDone').onclick=()=>modal.close();
     modal.addEventListener('close',()=>{
         player.close();
+        if(url){
+            video.pause();video.removeAttribute('src');video.load();URL.revokeObjectURL(url);
+        }
         modal.classList.remove('cinema');
         $('body').replaceChildren();
     },{once:true});

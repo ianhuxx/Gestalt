@@ -112,6 +112,7 @@ function stopCamera(next = 'idle') {
     $('cam').disabled = false;
 }
 async function startCamera(file = null, writeFile = false) {
+    if(preparingPack){notice('Finishing offline tracker preparation…');return}
     if (mode === 'loading' || rendering || transport === 'read')
         return;
     if ((stream || videoURL) && !file) {
@@ -168,7 +169,7 @@ async function startCamera(file = null, writeFile = false) {
         notice('Camera on · Show one or two hands');
     }
     catch (e) {
-        const msg = tracker ? (file ? 'Cannot decode video. Try H.264 or WebM.' : 'Check camera permission and device availability.') : 'Unable to load MediaPipe. Check network access to jsDelivr and Google Storage.';
+        const msg = tracker ? (file ? 'Cannot decode video. Try H.264 or WebM.' : 'Check camera permission and device availability.') : TrackerPack.urls?'Offline tracker could not start. Try CPU or Connect → Use online.':'Unable to load MediaPipe. Check internet access or load a tracker file in Connect.';
         stopCamera();
         notice(msg, 11000);
         console.warn(e);
@@ -354,6 +355,7 @@ function loop(now) {
     bridge(now, active);
     if (audio.playing)
         audio.set(current, fxOn);
+    if ($('modal').classList.contains('cinema'))return;
     if (document.hidden && !recorder && now - lastView < 450)
         return;
     if (document.hidden && recorder)

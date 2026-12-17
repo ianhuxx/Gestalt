@@ -103,6 +103,10 @@ async function enableMidi() {
 function openMidi() {
     dialog('Connections', `
         <div class="line"><button id="studioGuide" class="hot">Studio One · Control Link</button></div>
+        <div class="sectionLabel">Offline tracker</div>
+        <p id="trackerStatus" role="status"></p>
+        <div class="line"><button id="preparePack">Prepare offline file</button><button id="loadPack">Load file</button><button id="clearPack" hidden>Use online</button></div>
+        <input type="file" id="trackerFile" accept=".gestalt-tracker" hidden>
         <div class="sectionLabel">MIDI routing</div>
         <p id="midiinfo">Choose a virtual output to reach a DAW. To use hardware knobs as sources, select a MIDI input and assign MIDI input on the desired lanes.</p>
         <div class="line"><button id="enableMidi">Enable MIDI devices</button></div>
@@ -114,6 +118,7 @@ function openMidi() {
         <p id="oscMsg">Use Start.py for OSC. Each active lane sends a float from 0 to 1 on /gestalt/1 through /gestalt/6.</p>
         <div class="setting" id="oscGroup" hidden><label for="oscEnabled">Send OSC</label><input type="checkbox" id="oscEnabled"></div>
         <div class="line"><button id="mhold">Hold motion</button><button id="done" class="hot">Done</button></div>`);
+    setupTrackerPack();
     $('studioGuide').onclick=studioGuide;
     $('done').onclick = () => $('modal').close();
     $('mhold').onclick = () => { setHold(true); $('modal').close(); };
@@ -208,4 +213,38 @@ function studioGuide(){
         const lines=rows.map((r,i)=>[num(i+1),Motion.active(rows,i)&&r.midi?'ON':'OFF',sources[r.s],caption(r),1+Motion.rCh(r,channel),r.cc,r.mode,Math.round(r.lo*127),Math.round(r.hi*127)].join('   |   '));
         download(['Gestalt / Studio One     '+libraryEntry(sceneNo).name,'Lane   |   Send   |   Gesture   |   Target   |   Ch   |   CC   |   Mode   |   Start   |   End',...lines].join('\n'),'text/plain','control-link.txt')
     };
+}
+
+let preparingPack=false,refreshTrackerStatus=null;
+function setupTrackerPack(){
+    const label=$('trackerStatus'),prepare=$('preparePack'),load=$('loadPack'),clear=$('clearPack'),picker=$('trackerFile');
+    const canChange=()=>mode==='idle'&&!recorder&&!rendering&&transport==='idle';
+    function update(message){
+        prepare.disabled=load.disabled=clear.disabled=!canChange()||preparingPack;
+        clear.hidden=!TrackerPack.urls;
+        label.textContent=message||(!canChange()?'Stop camera and playback to change the tracker.':preparingPack?'Preparing offline tracker…':TrackerPack.urls?'Offline tracker verified · Ready for this tab.':'Prepare once online (18 MB). Load the file in each new tab before going offline.');
+    }
+    refreshTrackerStatus=update;
+    async function activate(file){
+        if(!canChange()||preparingPack)return;
+        preparingPack=true;update('Verifying tracker…');
+        let message='';
+        try{
+            const pack=file||await TrackerPack.prepare(update);
+            if(!canChange())throw Error('Stop the camera before loading the tracker.');
+            tracker?.close();tracker=null;
+            await TrackerPack.install(pack);
+            if(!file)download(pack,'application/octet-stream','gestalt-tracker');
+            notice('Offline tracker verified · Start camera');
+        }catch(e){message=e.message;notice('Offline tracker unavailable · Check Connect',6000)}
+        finally{
+            preparingPack=false;
+            refreshTrackerStatus(message);
+        }
+    }
+    update();
+    prepare.onclick=()=>activate(null);
+    load.onclick=()=>picker.click();
+    picker.onchange=()=>{const f=picker.files[0];picker.value='';if(f)activate(f)};
+    clear.onclick=()=>{if(!canChange()||preparingPack)return;tracker?.close();tracker=null;TrackerPack.clear();update()};
 }

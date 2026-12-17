@@ -46,6 +46,9 @@ After assembling the page, run `python -m http.server 8124 --bind 127.0.0.1` in 
 | [Landscape under load](http://127.0.0.1:8124/Tests/studio.html?format=2&ink&capture&stress) | Deliberate 110 ms main-thread stall during preview |
 | [Portrait under load](http://127.0.0.1:8124/Tests/studio.html?format=2&portrait&stress) | Same stall for vertical video |
 
+- [Offline pack](http://127.0.0.1:8124/Tests/offline.html) downloads the four files, rejects a modified last byte and runs CPU and worker inference on a blank canvas from verified local URLs. Separately confirm a new tab can track both hands on a disconnected machine.
+- [Portrait with mix](http://127.0.0.1:8124/Tests/studio.html?format=1&mix&portrait) and [1080p60 capture with mix](http://127.0.0.1:8124/Tests/studio.html?format=2&mix&ink&stress&capture) add a generated one-second WAV at +125 ms. Decode the actual WebM and check both channels within 10 ms of the target and duration within one Opus packet. Verify real-time playback can switch back to frame review. Allow more time if the machine throttles screen refreshes.
+
 Compare the player’s drawn frame count with the expected count. The preview decoder validates timestamps and draws each packet in sequence. At 60 fps it buffers at most twelve pictures including pending requests. Late screen refreshes may lengthen silent review. A separate browser player opens the generated WebM and reports [total and dropped frames](https://developer.mozilla.org/en-US/docs/Web/API/VideoPlaybackQuality). A successful draw does not guarantee a physical refresh. The 60 fps file can contain repeated source pictures when the input runs below 60 fps.
 
 ## Before a live show

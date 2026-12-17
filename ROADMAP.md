@@ -8,7 +8,7 @@ A musician should be able to shape eight bars with a hand, record the result and
 
 ## 0.7 implementation update
 
-The development branch now includes Stutter release handling, guarded linking with an explicit rack transfer and undo, project-based controller recall, calibration export, Pulse and Chop tremolo presets, native tempo divisions and feedback scale fixes. CI now includes both Mac architectures and stages the Mac download after AU checks. The findings below refer to the original 0.6 review. Keep the hardware, user and distribution checks open until verified.
+The development branch now includes Stutter release handling, guarded linking with an explicit rack transfer and undo, project-based controller recall, calibration export, Pulse and Chop tremolo presets, native tempo divisions and feedback scale fixes. The controller can verify and load a portable tracker file, mux a DAW bounce with the video, and switch between real-time sound and silent frame review. CI now includes both Mac architectures and stages the Mac download after AU checks. The findings below refer to the original 0.6 review. Keep the hardware, user and distribution checks open until verified.
 
 ## Who to build for first
 

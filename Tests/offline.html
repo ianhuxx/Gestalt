@@ -1,0 +1,40 @@
+<!doctype html><meta charset="utf-8"><title>Gestalt offline tracker check</title>
+<h2>Offline tracker</h2><button id="run">Test tracker pack</button>
+<pre id="report">Downloads 18 MB. No camera access.</pre>
+<script src="../Web/tracker.js"></script><script src="../Web/vision.js"></script>
+<script>
+const report=document.getElementById('report');
+const log=x=>report.textContent+='\n'+x;
+document.querySelector('button').onclick=async e=>{
+ e.target.disabled=true;
+ let detector,worker;
+ try{
+    const file=await TrackerPack.prepare(log);
+    const loaded=await TrackerPack.install(file);
+    log('PASS · Verified '+file.size+' bytes');
+    const bad=new Blob([file.slice(0,file.size-1),new Uint8Array([(new Uint8Array(await file.slice(-1).arrayBuffer()))[0]^1])]);
+    try{await TrackerPack.install(bad);throw Error('Accepted corrupt file')}catch(err){
+        if(!err.message.includes('verification failed'))throw err;
+        log('PASS · Corrupt import rejected');
+    }
+    if(loaded!==TrackerPack.urls||!Object.values(loaded).every(p=>p.startsWith('blob:')))throw Error('Expected local files only');
+    const blank=document.createElement('canvas');blank.width=360;blank.height=240;
+    blank.getContext('2d').fillRect(0,0,360,240);
+    detector=await loadDetector('CPU',loaded);
+    if(detector.model.detectForVideo(blank,1).landmarks.length)throw Error('Unexpected hand');
+    log('PASS · Local model initialized and processed a blank frame');
+    await new Promise(async(resolve,reject)=>{
+        const timer=setTimeout(()=>reject(Error('Tracker timeout')),30000);
+        try{
+            worker=await createTracker('CPU',({result})=>{
+                clearTimeout(timer);
+                if(result.landmarks.length)return reject(Error('Unexpected hand in worker'));
+                log('PASS · '+(worker.worker?'Worker':'Fallback')+' processed local frame');resolve();
+            },reject);
+            if(!worker.request(Object.assign(blank,{videoWidth:360,videoHeight:240}),100,1,360))throw Error('No frame requested');
+        }catch(err){reject(err)}
+    });
+    log('COMPLETE');
+ }catch(err){log('ERROR · '+err.message)}finally{detector?.model.close();worker?.close();TrackerPack.clear();e.target.disabled=false}
+};
+</script>

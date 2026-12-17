@@ -1,12 +1,12 @@
 'use strict';
 // Run the detector off the UI thread where the browser supports OffscreenCanvas.
 // The DAW audio callback never runs inference and the video queue is bounded to one.
-async function loadDetector(preference) {
+async function loadDetector(preference, local=null) {
     const root = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.21';
-    const { FilesetResolver, HandLandmarker } = await import(root + '/vision_bundle.mjs');
-    const files = await FilesetResolver.forVisionTasks(root + '/wasm');
+    const { FilesetResolver, HandLandmarker } = await import(local?local.module:root + '/vision_bundle.mjs');
+    const files = local ? {wasmLoaderPath:local.loader,wasmBinaryPath:local.binary} : await FilesetResolver.forVisionTasks(root + '/wasm');
     const create = delegate => HandLandmarker.createFromOptions(files, {
-        baseOptions: { modelAssetPath: 'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task', delegate },
+        baseOptions: { modelAssetPath: local?local.model:'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task', delegate },
         runningMode: 'VIDEO', numHands: 2, minHandDetectionConfidence: .58, minHandPresenceConfidence: .55, minTrackingConfidence: .54
     });
     let gpu = preference === 'GPU';
@@ -32,7 +32,7 @@ function detectorThread() {
     self.onmessage = async ({ data }) => {
         if (data.start) {
             try {
-                const init = await loadDetector(data.start);
+                const init = await loadDetector(data.start,data.local);
                 model = init.model;
                 if (init.backend === 'GPU') {
                     self.postMessage({ preparing: true });
@@ -89,7 +89,7 @@ async function createTracker(pref, accept, failed) {
                         reject(Error(data.error));
                 };
                 worker.onerror = reject;
-                worker.postMessage({ start: pref });
+                worker.postMessage({ start: pref, local:TrackerPack.urls });
             });
             clearTimeout(timer);
             let busy = false, closed = false;
@@ -129,7 +129,7 @@ async function createTracker(pref, accept, failed) {
                 return createTracker('CPU', accept, failed);
         }
     }
-    const init = await loadDetector('CPU');
+    const init = await loadDetector('CPU',TrackerPack.urls);
     return { backend: init.backend, worker: false, close() { init.model.close(); }, request(v, time, id) {
             const result = init.model.detectForVideo(v, time);
             accept({ result, time, id, aspect: v.videoWidth / v.videoHeight });

@@ -324,7 +324,7 @@ $('vid').onclick = () => {
     dialog('Performance video', `
     <p>Save what you see on the stage, including your camera picture. Record + write also saves the motion for editing. Start the synth or an audio loop first to include Gestalt’s preview sound. Microphone and DAW audio stay out of the recording.</p>
     <div class="line"><button id="film">Record display</button><button id="filmTake">Record + write</button></div>
-    <p id="hint">For a smooth, silent render, capture clean camera footage with the curves, or track a local clip from its first frame. Then use Automation → Render video. Select a look before rendering.</p>
+    <p id="hint">For a frame-by-frame render, capture clean camera footage with the curves, or track a local clip from its first frame. Then use Automation → Render video. Select a look before rendering. You can add a DAW mix at export.</p>
     <div class="line"><button id="rawTake">Capture source + write</button></div>
     <p>Keep the tab visible. Stop video ends capture. The original clip stays local. Writing replaces the current take.</p>
     <div class="line"><button id="fromFile">Open video</button><button id="writeFile">Open + write</button></div>`);
@@ -376,6 +376,8 @@ function movie(withTake, clean = false) {
                         setReview(clip);
                 }
                 download(clip, mime, (clean ? 'source.' : '') + (mime.includes('mp4') ? 'mp4' : 'webm'));
+            } else {
+                notice('Empty recording · Keep the tab visible and try again.',6500);
             }
             if (withTake && bound === footage && transport === 'write')
                 finishTake();

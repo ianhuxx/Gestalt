@@ -183,8 +183,8 @@ details[open] summary{margin-bottom:5px}
 @media(max-width:620px){header{grid-template-columns:1fr 1fr;height:auto;padding:12px;gap:10px}.scene{grid-column:1/-1;grid-row:2}.brand{gap:6px}.actions{gap:3px}nav{flex-wrap:wrap;height:auto;gap:1px;padding:5px 6px}nav button{font-size:12px;padding:0 6px!important}.scope .label,#count{display:none}.upper .scope,#sound{height:345px}#sound{padding:12px}.read label{letter-spacing:.2px}.unit .fxName{font-size:11px;padding:0}.unit .power{padding:2px}.consoleKnobs button{font-size:10px}#status{max-width:100%}#timeline .spacer{display:none}#lane{max-width:140px}.rotary{max-width:92%}.route .path{font-size:12px}.headrow{padding-left:16px}.patch .cap{gap:3px}.patch .cap button{font-size:11px}footer{padding:7px}footer button{font-size:11px;padding:0 6px}}
 
 dialog.cinema{width:min(94vw,940px);background:#131416}
-#proofImage{display:block;max-height:60vh;max-width:100%;margin:auto;object-fit:contain}
-.proofBar{display:flex;align-items:center;gap:16px;margin-top:16px}
+#proofImage,#proofVideo{display:block;max-height:60vh;max-width:100%;margin:auto;object-fit:contain}
+.proofBar{display:flex;flex-wrap:wrap;align-items:center;gap:16px;margin-top:16px}
 #proofFrames,#proofStats{font:12px var(--mono);color:#e8e1cc}
 #proofStats{margin:12px 0 0;text-align:center}
 #proofMeter{flex:1;min-width:45px;height:6px;accent-color:var(--led)}
